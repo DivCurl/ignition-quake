@@ -20,7 +20,7 @@ DM1, which is either a triumph of industrial software or a strong argument for t
 often. Again, here's to the id Software team of 1996, whose code still runs thirty years on, with
 eleven small patches on the server and seven in the browser.
 
-Provided as-is; see the [Disclaimer](#disclaimer) before installing.
+Provided as-is. Please read the [Disclaimer](#disclaimer) before installing.
 
 ---
 
@@ -142,7 +142,7 @@ GLQuake needs WebGL; the software renderer doesn't.
 | [Deployment](docs/deployment.md) | Running it on a gateway: playing, settings, URLs, access, resources, testing |
 | [Building](docs/building.md) | Building from source, and how the pieces work inside |
 | [Architecture](docs/architecture.md) | How the game splits between the gateway and the browser |
-| [Roadmap](docs/roadmap.md) | What's done, what's left for 1.0.0, what's next |
+| [Roadmap](docs/roadmap.md) | What's done, what's next |
 
 ---
 
