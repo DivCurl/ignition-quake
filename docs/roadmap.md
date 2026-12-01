@@ -3,7 +3,7 @@
 [← Back to the README](../README.md)
 
 How Quake ended up running inside an industrial automation server, one milestone at a time, and
-what's left before the release. The README has the short version.
+what might come next. The README has the short version.
 
 Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold**.
 
@@ -28,7 +28,7 @@ Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold*
 | [M2 — Browser client](#m2--browser-client) | Quake's own client in the browser, talking to a server on the gateway | Done (2026-11-30) |
 | [M3 — Games on the gateway](#m3--games-on-the-gateway) | Single-player servers, matches, saves and reconnects | Done (2026-11-30) |
 | [M4 — Players and saves](#m4--players-and-saves) | Anonymous or signed-in players, the Saves card, the family's pages | Done (2026-11-30) |
-| [M5 — Release 1.0.0](#m5--release-100) | Version-tested, latency-checked, documented, packaged | In progress |
+| [M5 — Release 1.0.0](#m5--release-100) | Version-tested, latency-checked, documented, packaged | Done (2026-12-01) |
 
 ---
 
@@ -101,12 +101,10 @@ The "make it actually shippable" milestone. The release is 1.0.0, on a fresh pub
 |---|---|---|
 | Docs and install guide | Done | [Install](install.md), [Building](building.md), [Deployment](deployment.md), [Architecture](architecture.md) |
 | Release tooling | Done | `package-release` gathers the signed modules, a setup zip, a source zip with the upstream code, and checksums, and drafts the GitHub release ([Releases](building.md#releases)) |
-| Version tests | In progress | Passed on 8.3.0, 8.3.1, 8.3.10 and 2027.2.0-beta2 with the unsigned build (the README's compatibility table); again with the signed modules before the tag |
+| Version tests | Done | The signed modules passed on 8.3.0, 8.3.1, 8.3.10, 8.3.11-rc1 and 2027.2.0-beta2 (the README's compatibility table); Chrome, Edge and Firefox |
 | Latency check | Done | Single player over +100, +200 and +500 ms and a lossy link, and a match beside a direct player: every link stays connected; under about 100 ms plays as on a LAN ([Resource Requirements](deployment.md#resource-requirements)) |
 | Playtest fixes | Done | On a 240 Hz display: every mouse movement counts, the Player bar's Frame Rate (Up to 120, Up to 60, Display Rate), GLQuake's HUD at 2x, the play bar's frame rate and round trip; `scripts/lib/mouse-lag.js` measures it ([Mouse test](building.md#mouse-test)) |
 | Start page as Quake II's | Done | Single Player's Level list with the level names, a later level with all weapons, full ammo and body armor, Continue My Game; Name in Matches; End for a match's host; the games' memory and traffic |
-| README screenshots | Planned | The start page and a few staged fights as a player sees them, picked by me, as for Quake II |
-| Server-only engine | Planned | Optional: build the gateway's engine without its renderer, sound and input, for a faster compile and less memory per server |
 
 ---
 
@@ -114,6 +112,8 @@ The "make it actually shippable" milestone. The release is 1.0.0, on a fresh pub
 
 | Item | Status | Notes |
 |---|---|---|
+| README screenshots | Planned | The start page and a few staged fights as a player sees them, picked by me, as for Quake II |
+| Server-only engine | Planned | Optional: build the gateway's engine without its renderer, sound and input, for a faster compile and less memory per server |
 | Mouse recapture hint | Idea | A "Click to capture the mouse" hint when the browser lets the mouse go, as Quake II's play page has |
 | Sound in time with the picture | Idea | A shorter mix-ahead once the game runs, as the other route C ports do |
 | GLQuake's model meshes kept | Idea | GLQuake meshes its models on every visit; keeping them in IndexedDB would save that |

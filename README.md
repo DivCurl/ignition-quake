@@ -63,9 +63,9 @@ Provided as-is; see the [Disclaimer](#disclaimer) before installing.
 
 ## Roadmap
 
-The browser client, the games on the gateway and signed-in players are done. What's left for 1.0.0
-is the version tests with the signed modules, and screenshots.
-Details in [docs/roadmap.md](docs/roadmap.md).
+The browser client, the games on the gateway and signed-in players are done, and 1.0.0 is the
+release. What's left is a list of ideas, and screenshots for this README. Details in
+[docs/roadmap.md](docs/roadmap.md).
 
 ---
 
