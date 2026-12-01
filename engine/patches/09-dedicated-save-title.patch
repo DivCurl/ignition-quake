@@ -1,0 +1,26 @@
+--- WinQuake/host_cmd.c
++++ WinQuake/host_cmd.c
+@@ -446,8 +446,21 @@
+ 
+ 	for (i=0 ; i<SAVEGAME_COMMENT_LENGTH ; i++)
+ 		text[i] = ' ';
+-	memcpy (text, cl.levelname, strlen(cl.levelname));
+-	sprintf (kills,"kills:%3i/%3i", cl.stats[STAT_MONSTERS], cl.stats[STAT_TOTALMONSTERS]);
++	if (cls.state == ca_dedicated)
++	{
++		// ignition-quake: a dedicated server (the gateway's) has no client state: the level's
++		// name and the kills from the server's own
++		char	*level = pr_strings + sv.edicts->v.message;
++		int		len = strlen(level);
++
++		memcpy (text, level, len > 21 ? 21 : len);
++		sprintf (kills,"kills:%3i/%3i", (int)pr_global_struct->killed_monsters, (int)pr_global_struct->total_monsters);
++	}
++	else
++	{
++		memcpy (text, cl.levelname, strlen(cl.levelname));
++		sprintf (kills,"kills:%3i/%3i", cl.stats[STAT_MONSTERS], cl.stats[STAT_TOTALMONSTERS]);
++	}
+ 	memcpy (text+22, kills, strlen(kills));
+ // convert space to _ to make stdio happy
+ 	for (i=0 ; i<SAVEGAME_COMMENT_LENGTH ; i++)

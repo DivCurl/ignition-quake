@@ -1,0 +1,67 @@
+--- WinQuake/host_cmd.c
++++ WinQuake/host_cmd.c
+@@ -621,7 +621,11 @@
+ 	fscanf (f, "%s\n",mapname);
+ 	fscanf (f, "%f\n",&time);
+ 
+-	CL_Disconnect_f ();
++	// ignition-quake: on the gateway the player is remote: keep the connection, and let the
++	// load reconnect them as a level change does (SV_SpawnServer); shutting the server down first
++	// would disconnect them
++	if (cls.state != ca_dedicated)
++		CL_Disconnect_f ();
+ 	
+ #ifdef QUAKE2
+ 	SV_SpawnServer (mapname, NULL);
+--- WinQuake/sv_user.c
++++ WinQuake/sv_user.c
+@@ -474,6 +474,33 @@
+ 
+ /*
+ ===================
++SV_SaveLoadCommand
++
++ignition-quake: a browser client has no server of its own, so in a single-player game on the
++gateway it sends "save NAME" and "load NAME" to the server, which keeps the saves. Only those two
++commands, only in single player, and only with a plain name (letters, digits, - and _), since the
++line runs as a server command.
++===================
++*/
++qboolean SV_SaveLoadCommand (char *s)
++{
++	char	*n;
++	int		len = 0;
++
++	if (svs.maxclients != 1)
++		return false;
++	if (Q_strncasecmp (s, "save ", 5) && Q_strncasecmp (s, "load ", 5))
++		return false;
++	for (n = s + 5; *n; n++, len++)
++	{
++		if (!((*n >= 'a' && *n <= 'z') || (*n >= 'A' && *n <= 'Z') || (*n >= '0' && *n <= '9') || *n == '-' || *n == '_'))
++			return false;
++	}
++	return len > 0 && len <= 32;
++}
++
++/*
++===================
+ SV_ReadClientMessage
+ 
+ Returns false if the client should be killed
+@@ -569,8 +596,15 @@
+ 					ret = 1;
+ 				else if (Q_strncasecmp(s, "ban", 3) == 0)
+ 					ret = 1;
++				else if (SV_SaveLoadCommand (s))
++					ret = 2;
+ 				if (ret == 2)
++				{
++					// ignition-quake: run on the next frame from the command buffer, as typed on
++					// the server, never while this client's packet is being read
++					Cbuf_InsertText ("\n");
+ 					Cbuf_InsertText (s);
++				}
+ 				else if (ret == 1)
+ 					Cmd_ExecuteString (s, src_client);
+ 				else

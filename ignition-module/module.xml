@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<modules>
+    <module>
+        <id>com.quake.perspective</id>
+        <name>Ignition Quake (Perspective)</name>
+        <description>Quake running in the Ignition gateway, played in the browser</description>
+        <vendor>Mike Dillmann (DivCurl)</vendor>
+        <vendorName>Mike Dillmann (DivCurl)</vendorName>
+        <version>1.0.0.2026120101</version>
+        <requiredIgnitionVersion>8.3.0</requiredIgnitionVersion>
+
+        <requiredFrameworkVersion>8</requiredFrameworkVersion>
+
+        <!-- One shaded jar: gateway code, headless-renderer (quake.wasm), Chicory, and ASM
+             relocated to com.quake.shaded.asm (Ignition has its own, older ASM). -->
+        <jar scope="G">gateway.jar</jar>
+
+        <hook scope="G">com.quake.gateway.GatewayHook</hook>
+    </module>
+</modules>

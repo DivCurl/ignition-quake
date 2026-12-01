@@ -1,0 +1,30 @@
+--- a/host_cmd.c
++++ b/host_cmd.c
+@@ -469,6 +469,13 @@
+ 	int		i;
+ 	char	comment[SAVEGAME_COMMENT_LENGTH+1];
+ 
++	// ignition-quake: in a game on the gateway's server the saves are kept there: send it the
++	// command (the server takes it only in single player; engine patch 07)
++	if (cmd_source == src_command && !sv.active && cls.state == ca_connected && !cls.demoplayback)
++	{
++		Cmd_ForwardToServer ();
++		return;
++	}
+ 	if (cmd_source != src_command)
+ 		return;
+ 
+@@ -576,6 +583,13 @@
+ 	int		version;
+ 	float			spawn_parms[NUM_SPAWN_PARMS];
+ 
++	// ignition-quake: in a game on the gateway's server the saves are kept there: send it the
++	// command (the server takes it only in single player; engine patch 07)
++	if (cmd_source == src_command && !sv.active && cls.state == ca_connected && !cls.demoplayback)
++	{
++		Cmd_ForwardToServer ();
++		return;
++	}
+ 	if (cmd_source != src_command)
+ 		return;
+ 

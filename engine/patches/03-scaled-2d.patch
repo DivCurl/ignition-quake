@@ -1,0 +1,188 @@
+--- WinQuake/draw.c
++++ WinQuake/draw.c
+@@ -23,6 +23,17 @@
+ 
+ #include "quakedef.h"
+ 
++// ignition-quake: scaled 2D drawing (engine/draw_scaled.c)
++extern int draw_scale;
++void Draw_ScaledCharacter (int x, int y, int num);
++void Draw_ScaledPic (int x, int y, qpic_t *pic);
++void Draw_ScaledTransPic (int x, int y, qpic_t *pic);
++void Draw_ScaledTransPicTranslate (int x, int y, qpic_t *pic, byte *translation);
++void Draw_ScaledConsoleBackground (qpic_t *conback, int lines);
++void Draw_ScaledTileClear (int x, int y, int w, int h);
++void Draw_ScaledFill (int x, int y, int w, int h, int c);
++void Draw_ScaledFadeScreen (void);
++
+ typedef struct {
+ 	vrect_t	rect;
+ 	int		width;
+@@ -134,6 +145,7 @@
+ */
+ void Draw_Character (int x, int y, int num)
+ {
++	if (draw_scale > 1) { Draw_ScaledCharacter (x, y, num); return; }
+ 	byte			*dest;
+ 	byte			*source;
+ 	unsigned short	*pusdest;
+@@ -288,6 +300,7 @@
+ */
+ void Draw_Pic (int x, int y, qpic_t *pic)
+ {
++	if (draw_scale > 1) { Draw_ScaledPic (x, y, pic); return; }
+ 	byte			*dest, *source;
+ 	unsigned short	*pusdest;
+ 	int				v, u;
+@@ -339,6 +352,7 @@
+ */
+ void Draw_TransPic (int x, int y, qpic_t *pic)
+ {
++	if (draw_scale > 1) { Draw_ScaledTransPic (x, y, pic); return; }
+ 	byte	*dest, *source, tbyte;
+ 	unsigned short	*pusdest;
+ 	int				v, u;
+@@ -426,6 +440,7 @@
+ */
+ void Draw_TransPicTranslate (int x, int y, qpic_t *pic, byte *translation)
+ {
++	if (draw_scale > 1) { Draw_ScaledTransPicTranslate (x, y, pic, translation); return; }
+ 	byte	*dest, *source, tbyte;
+ 	unsigned short	*pusdest;
+ 	int				v, u;
+@@ -565,6 +580,8 @@
+ 	for (x=0 ; x<strlen(ver) ; x++)
+ 		Draw_CharToConback (ver[x], dest+(x<<3));
+ 	
++	if (draw_scale > 1) { Draw_ScaledConsoleBackground (conback, lines); return; }
++
+ // draw the pic
+ 	if (r_pixbytes == 1)
+ 	{
+@@ -739,6 +756,7 @@
+ */
+ void Draw_TileClear (int x, int y, int w, int h)
+ {
++	if (draw_scale > 1) { Draw_ScaledTileClear (x, y, w, h); return; }
+ 	int				width, height, tileoffsetx, tileoffsety;
+ 	byte			*psrc;
+ 	vrect_t			vr;
+@@ -811,6 +829,7 @@
+ */
+ void Draw_Fill (int x, int y, int w, int h, int c)
+ {
++	if (draw_scale > 1) { Draw_ScaledFill (x, y, w, h, c); return; }
+ 	byte			*dest;
+ 	unsigned short	*pusdest;
+ 	unsigned		uc;
+@@ -843,6 +862,7 @@
+ */
+ void Draw_FadeScreen (void)
+ {
++	if (draw_scale > 1) { Draw_ScaledFadeScreen (); return; }
+ 	int			x,y;
+ 	byte		*pbuf;
+ 
+--- WinQuake/r_misc.c
++++ WinQuake/r_misc.c
+@@ -20,6 +20,9 @@
+ // r_misc.c
+ 
+ #include "quakedef.h"
++
++// ignition-quake: status bar height in real pixels when 2D is scaled (engine/draw_scaled.c)
++extern int vid_2dscale;
+ #include "r_local.h"
+ 
+ 
+@@ -450,7 +453,7 @@
+ 				vrect.width = vid.width;
+ 				vrect.height = vid.height;
+ 
+-				R_ViewChanged (&vrect, sb_lines, vid.aspect);
++				R_ViewChanged (&vrect, sb_lines * vid_2dscale, vid.aspect);
+ 			}
+ 			else
+ 			{
+@@ -475,7 +478,7 @@
+ 				vrect.height = (int)h;
+ 
+ 				R_ViewChanged (&vrect,
+-							   (int)((float)sb_lines * (h/(float)vid.height)),
++							   (int)((float)(sb_lines * vid_2dscale) * (h/(float)vid.height)),
+ 							   vid.aspect * (h / w) *
+ 								 ((float)vid.width / (float)vid.height));
+ 			}
+@@ -487,7 +490,7 @@
+ 			vrect.width = vid.width;
+ 			vrect.height = vid.height;
+ 
+-			R_ViewChanged (&vrect, sb_lines, vid.aspect);
++			R_ViewChanged (&vrect, sb_lines * vid_2dscale, vid.aspect);
+ 		}
+ 
+ 		r_viewchanged = false;
+--- WinQuake/screen.c
++++ WinQuake/screen.c
+@@ -20,6 +20,11 @@
+ // screen.c -- master for refresh, status bar, console, chat, notify, etc
+ 
+ #include "quakedef.h"
++
++// ignition-quake: 2D (status bar, console, menus) in a scaled virtual screen (engine/draw_scaled.c)
++extern int vid_2dscale;
++void VID_Begin2D (void);
++void VID_End2D (void);
+ #include "r_local.h"
+ 
+ // only the refresh window will be updated unless these variables are flagged 
+@@ -265,7 +270,7 @@
+ 	vrect.width = vid.width;
+ 	vrect.height = vid.height;
+ 
+-	R_SetVrect (&vrect, &scr_vrect, sb_lines);
++	R_SetVrect (&vrect, &scr_vrect, sb_lines * vid_2dscale);
+ 
+ // guard against going from one mode to another that's less than half the
+ // vertical resolution
+@@ -273,7 +278,7 @@
+ 		scr_con_current = vid.height;
+ 
+ // notify the refresh of the change
+-	R_ViewChanged (&vrect, sb_lines, vid.aspect);
++	R_ViewChanged (&vrect, sb_lines * vid_2dscale, vid.aspect);
+ }
+ 
+ 
+@@ -872,6 +877,8 @@
+ //
+ 	D_EnableBackBufferAccess ();	// of all overlay stuff if drawing directly
+ 
++	VID_Begin2D ();
++
+ 	if (scr_fullupdate++ < vid.numpages)
+ 	{	// clear the entire screen
+ 		scr_copyeverything = 1;
+@@ -888,11 +895,13 @@
+ 	D_DisableBackBufferAccess ();	// for adapters that can't stay mapped in
+ 									//  for linear writes all the time
+ 
++	VID_End2D ();				// the 3D view renders at full resolution
+ 	VID_LockBuffer ();
+ 
+ 	V_RenderView ();
+ 
+ 	VID_UnlockBuffer ();
++	VID_Begin2D ();
+ 
+ 	D_EnableBackBufferAccess ();	// of all overlay stuff if drawing directly
+ 
+@@ -933,6 +942,8 @@
+ 		M_Draw ();
+ 	}
+ 
++	VID_End2D ();
++
+ 	D_DisableBackBufferAccess ();	// for adapters that can't stay mapped in
+ 									//  for linear writes all the time
+ 	if (pconupdate)

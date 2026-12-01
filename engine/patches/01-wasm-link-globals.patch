@@ -1,0 +1,33 @@
+--- WinQuake/d_local.h	2026-11-27 22:07:26.970445200 -0500
++++ WinQuake/d_local.h	2026-11-27 22:07:40.651864600 -0500
+@@ -66,8 +66,8 @@
+ extern float	d_sdivzstepv, d_tdivzstepv, d_zistepv;
+ extern float	d_sdivzorigin, d_tdivzorigin, d_ziorigin;
+ 
+-fixed16_t	sadjust, tadjust;
+-fixed16_t	bbextents, bbextentt;
++extern fixed16_t	sadjust, tadjust;
++extern fixed16_t	bbextents, bbextentt;
+ 
+ 
+ void D_DrawSpans8 (espan_t *pspans);
+@@ -80,7 +80,7 @@
+ void D_DrawSkyScans16 (espan_t *pspan);
+ 
+ void R_ShowSubDiv (void);
+-void (*prealspandrawer)(void);
++extern void (*prealspandrawer)(void);
+ surfcache_t	*D_CacheSurface (msurface_t *surface, int miplevel);
+ 
+ extern int D_MipLevelForScale (float scale);
+--- WinQuake/d_edge.c	2026-11-27 22:07:26.999025600 -0500
++++ WinQuake/d_edge.c	2026-11-27 22:07:40.675948900 -0500
+@@ -25,7 +25,7 @@
+ static int	miplevel;
+ 
+ float		scale_for_mip;
+-int			screenwidth;
++extern int			screenwidth;
+ int			ubasestep, errorterm, erroradjustup, erroradjustdown;
+ int			vstartscan;
+ 

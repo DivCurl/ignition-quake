@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- Copyright (C) 2026 Mike Dillmann (DivCurl). GNU General Public License v3 or later; see LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ignition Quake - Client Spike</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #log { position: absolute; left: 8px; bottom: 8px; color: #c8c8c8; font: 12px 'Courier New', monospace; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+<div id="log"></div>
+<script src="qnet.js"></script>
+<script>
+// Spike page: fetch the paks into the engine's filesystem, join the gateway's network, start the
+// client. ?build=gl|soft picks the renderer; ?data= where the paks are (default id1, on the gateway
+// ../data/id1); ?net=1 joins the gateway's network first; ?args=... engine arguments (spaces).
+const params = new URLSearchParams(location.search);
+const build = params.get('build') === 'gl' ? 'gl' : 'soft';
+const data = params.get('data') || 'id1';
+const log = (m) => { console.log(m); document.getElementById('log').textContent += m + '\n'; };
+window.QUAKE_EVENTS = [];
+window.QUAKE_KEYS = 0;
+addEventListener('keydown', () => window.QUAKE_KEYS++);
+const t0 = performance.now();
+Object.assign(window.Module, {
+  canvas: document.getElementById('canvas'),
+  arguments: (params.get('args') || '').split(' ').filter(Boolean),
+  print: (t) => { console.log(t); window.QUAKE_EVENTS.push([Math.round(performance.now() - t0), t]); },
+  printErr: (t) => console.warn(t),
+  preRun: [() => {
+    // ?game=hipnotic|rogue: the mission pack's pak0 too (the page adds -hipnotic or -rogue)
+    const game = params.get('game');
+    const files = [['id1', 'pak0.pak'], ['id1', 'pak1.pak']];
+    if (game) files.push([game, 'pak0.pak']);
+    for (const [dir, pak] of files) {
+      if (!FS.analyzePath('/' + dir).exists) FS.mkdir('/' + dir);
+      const name = dir + '/' + pak;
+      Module.addRunDependency(name);
+      const t1 = performance.now();
+      fetch(data.replace(/id1$/, dir) + '/' + pak).then((r) => {
+        if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
+        return r.arrayBuffer();
+      }).then((b) => {
+        FS.writeFile('/' + name, new Uint8Array(b));
+        log(name + ': ' + (b.byteLength / 1048576).toFixed(1) + ' MB in ' + Math.round(performance.now() - t1) + ' ms');
+        Module.removeRunDependency(name);
+      }).catch((e) => log('ERROR ' + e));
+    }
+    if (game) Module.arguments.unshift('-' + game);
+    if (params.get('net') === '1') {
+      Module.addRunDependency('net');
+      const gw = params.get('gw') || location.host;   // ?gw=host:port: a gateway elsewhere (testing)
+      const url = (location.protocol === 'https:' ? 'wss://' : 'ws://') + gw + '/system/quake-net?game=' + (params.get('gameid') || '');
+      Module.qnet.connect(url).then(() => {
+        log('network: ' + Module.qnet.addressString());
+        Module.removeRunDependency('net');
+      }).catch((e) => log('ERROR network: ' + e.message));
+    }
+  }],
+  onRuntimeInitialized: () => { window.QUAKE_STARTED = performance.now() - t0; log('engine started (' + build + ')'); },
+});
+const s = document.createElement('script');
+s.src = 'quake-' + build + '.js';
+document.body.appendChild(s);
+</script>
+</body>
+</html>

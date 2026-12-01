@@ -1,0 +1,22 @@
+--- WinQuake/net.h	2026-11-28 03:23:15.222754100 -0500
++++ WinQuake/net.h	2026-11-28 03:23:15.426507200 -0500
+@@ -314,7 +314,7 @@
+ {
+ 	struct _PollProcedure	*next;
+ 	double					nextTime;
+-	void					(*procedure)();
++	void					(*procedure)(void);	// ignition-quake: all take no arguments (a call must match exactly in WebAssembly)
+ 	void					*arg;
+ } PollProcedure;
+ 
+--- WinQuake/net_main.c	2026-11-28 03:23:15.236098500 -0500
++++ WinQuake/net_main.c	2026-11-28 03:23:15.426507200 -0500
+@@ -950,7 +950,7 @@
+ 		if (pp->nextTime > net_time)
+ 			break;
+ 		pollProcedureList = pp->next;
+-		pp->procedure(pp->arg);
++		pp->procedure();	// ignition-quake: was (pp->arg), which none of them takes
+ 	}
+ }
+ 

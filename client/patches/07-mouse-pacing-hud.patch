@@ -1,0 +1,89 @@
+--- a/host.c
++++ b/host.c
+@@ -510,7 +510,11 @@
+ {
+ 	realtime += time;
+ 
+-	if (!cls.timedemo && realtime - oldrealtime < 1.0/72.0)
++	// ignition-quake: at most 72 frames a second only while this client runs a server of its own
++	// (id's physics are tuned to it). A client of the gateway's server runs a frame on every Nth
++	// display refresh (the play page's Frame Rate: page.c qk_pace); skipping frames here would only
++	// make them uneven.
++	if (!cls.timedemo && realtime - oldrealtime < (sv.active ? 1.0/72.0 : 1.0/500.0))
+ 		return false;		// framerate is too high
+ 
+ 	host_frametime = realtime - oldrealtime;
+--- a/vid_sdl.c
++++ b/vid_sdl.c
+@@ -51,6 +51,10 @@
+ static SDL_Window *window = NULL;
+ static qboolean mouse_avail;
+ static float   mouse_x, mouse_y;
++#ifdef GLQUAKE
++// ignition-quake: the window's size in pixels; vid.width and vid.height are the 2D layer's (-conwidth)
++static int     win_width, win_height;
++#endif
+ static int mouse_oldbuttonstate = 0;
+ 
+ #ifdef __EMSCRIPTEN__
+@@ -221,8 +225,8 @@
+     extern cvar_t gl_clear;
+ 
+     *x = *y = 0;
+-    *width = vid.width;
+-    *height = vid.height;
++    *width = win_width;
++    *height = win_height;
+ }
+ 
+ void GL_EndRendering (void) {
+@@ -322,6 +326,24 @@
+     vid.conheight = vid.height;
+ 
+ #ifdef GLQUAKE
++    // ignition-quake: -conwidth N draws the 2D layer (status bar, console, menus) N pixels wide,
++    // scaled up to the window, as id's GLQuake for Windows does. The play page asks for half the
++    // window, so the status bar is as big as the software renderer's (which draws at half size).
++    win_width = vid.width;
++    win_height = vid.height;
++    if ((pnum = COM_CheckParm("-conwidth")) && pnum < com_argc - 1)
++    {
++        int w = Q_atoi(com_argv[pnum+1]);
++        int h = w * win_height / win_width;
++        if (w >= 320 && h >= 200 && w <= win_width)
++        {
++            vid.conwidth = w;
++            vid.conheight = h;
++        }
++    }
++#endif
++
++#ifdef GLQUAKE
+     flags = (SDL_WINDOW_OPENGL);
+ #else
+     flags = 0;
+@@ -338,6 +360,10 @@
+     window = SDL_CreateWindow(
+         "Ignition Quake", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, vid.width, vid.height, flags
+     );
++#ifdef GLQUAKE
++    vid.width = vid.conwidth;   // the 2D layer's size, from here on (the 3D view is drawn at the window's)
++    vid.height = vid.conheight;
++#endif
+ 
+     if (window == NULL)
+         Sys_Error("VID: Couldn't create window: %s\n", SDL_GetError());
+@@ -642,9 +668,11 @@
+                 // The pointer does not get warped to the centre of the canvas
+                 // when captured in WebAssembly -- it is constrained to the
+                 // bounding box, but relative moves can still travel outside
++                // ignition-quake: every movement since the last frame counts (a frame can have
++                // several: the browser sends one a display refresh), not only the last
+                 if (mouse_ready) {
+-                    mouse_x = event.motion.xrel*2;
+-                    mouse_y = event.motion.yrel*2;
++                    mouse_x += event.motion.xrel*2;
++                    mouse_y += event.motion.yrel*2;
+                 } else {
+                     SDL_SetRelativeMouseMode(SDL_TRUE);  // Delayed switch to relative mode
+                     mouse_ready = true;  // Drop the first (usually large) movement

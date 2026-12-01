@@ -1,0 +1,50 @@
+--- a/net_dgrm.c
++++ b/net_dgrm.c
+@@ -53,6 +53,9 @@
+ #endif	// BAN_TEST
+ 
+ #include "quakedef.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ #include "net_dgrm.h"
+ 
+ // these two macros are to make the code more readable
+@@ -1257,6 +1260,12 @@
+ 		do
+ 		{
+ 			ret = dfunc.Read (newsock, net_message.data, net_message.maxsize, &readaddr);
++#ifdef __EMSCRIPTEN__
++			// ignition-quake: let the browser deliver the server's reply (Asyncify; the page
++			// has one thread, and the WebSocket can't run while this loop waits)
++			if (ret == 0)
++				emscripten_sleep (10);
++#endif
+ 			// if we got something, validate it
+ 			if (ret > 0)
+ 			{
+--- a/net_main.c
++++ b/net_main.c
+@@ -20,6 +20,9 @@
+ // net_main.c
+ 
+ #include "quakedef.h"
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
+ #include "net_vcr.h"
+ 
+ qsocket_t	*net_activeSockets = NULL;
+@@ -401,7 +404,12 @@
+ 	NET_Slist_f ();
+ 
+ 	while(slistInProgress)
++	{
+ 		NET_Poll();
++#ifdef __EMSCRIPTEN__
++		emscripten_sleep (10);	// ignition-quake: let the browser deliver the replies (Asyncify)
++#endif
++	}
+ 
+ 	if (host == NULL)
+ 	{

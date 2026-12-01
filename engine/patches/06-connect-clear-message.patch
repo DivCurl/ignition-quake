@@ -1,0 +1,10 @@
+--- WinQuake/cl_main.c	2026-11-28 03:28:48.421720700 -0500
++++ WinQuake/cl_main.c	2026-11-28 03:28:48.616689800 -0500
+@@ -154,6 +154,7 @@
+ 		return;
+ 
+ 	CL_Disconnect ();
++	SZ_Clear (&cls.message);	// ignition-quake: a demo that just started leaves its signon replies here
+ 
+ 	cls.netcon = NET_Connect (host);
+ 	if (!cls.netcon)

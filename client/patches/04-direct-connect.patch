@@ -1,0 +1,14 @@
+--- a/net_main.c
++++ b/net_main.c
+@@ -387,6 +387,11 @@
+ 			goto JustDoIt;
+ 		}
+ 
++		// ignition-quake: a direct address (the gateway gives the page its game's server) needs
++		// no server search first; the search would only cost 1.5 s and find nothing
++		if (host[0] >= '0' && host[0] <= '9')
++			goto JustDoIt;
++
+ 		if (hostCacheCount)
+ 		{
+ 			for (n = 0; n < hostCacheCount; n++)

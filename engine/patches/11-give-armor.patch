@@ -1,0 +1,27 @@
+--- WinQuake/host_cmd.c
++++ WinQuake/host_cmd.c
+@@ -1674,6 +1674,24 @@
+ 			sv_player->v.ammo_cells = v;
+ 		}
+         break;		
++	// ignition-quake: armor, as QuakeSpasm's "give a": over 150 is red armor, over 100 yellow,
++	// else green (the start page's kit for a later level gives red, 200). Rogue keeps the armor's
++	// kind in items2 (1, 2, 4), the others in items
++	case 'a':
++		{
++			int	kind = v > 150 ? 2 : v > 100 ? 1 : v > 0 ? 0 : -1;
++			static const float	types[] = { 0.3, 0.6, 0.8 };
++
++			val = rogue ? GetEdictFieldValue(sv_player, "items2") : NULL;
++			if (val)
++				val->_float = ((int)val->_float & ~7) | (kind >= 0 ? 1 << kind : 0);
++			else
++				sv_player->v.items = ((int)sv_player->v.items & ~(IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3))
++					| (kind >= 0 ? IT_ARMOR1 << kind : 0);
++			sv_player->v.armortype = kind >= 0 ? types[kind] : 0;
++			sv_player->v.armorvalue = kind >= 0 ? v : 0;
++		}
++		break;
+     case 'p':
+ 		if (rogue)
+ 		{

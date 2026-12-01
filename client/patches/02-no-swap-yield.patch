@@ -1,0 +1,20 @@
+--- a/sys_sdl.c
++++ b/sys_sdl.c
+@@ -23,6 +23,7 @@
+ 
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten.h>
++#include <SDL.h>
+ #endif
+ 
+ qboolean			isDedicated;
+@@ -449,6 +450,9 @@
+ 	int pnum;
+ 
+ #ifdef __EMSCRIPTEN__
++	// ignition-quake: no yield on every buffer swap. SDL does that in Asyncify builds, but the main
++	// loop already paces frames, and only the network's waits are built to yield (client patch 01).
++	SDL_SetHint(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0");
+ 	wasm_init_fs();
+ #endif
+ 

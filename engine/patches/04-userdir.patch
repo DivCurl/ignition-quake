@@ -1,0 +1,46 @@
+--- WinQuake/common.c
++++ WinQuake/common.c
+@@ -1240,6 +1240,9 @@
+ char    com_cachedir[MAX_OSPATH];
+ char    com_gamedir[MAX_OSPATH];
+ 
++// ignition-quake: QuakeSpasm-style -userdir (see COM_AddGameDirectory)
++char    com_userdir[MAX_OSPATH];
++
+ typedef struct searchpath_s
+ {
+ 	char    filename[MAX_OSPATH];
+@@ -1722,6 +1725,21 @@
+ // add the contents of the parms.txt file to the end of the command line
+ //
+ 
++//
++// ignition-quake: QuakeSpasm-style -userdir. A per-player copy of the game directory is searched
++// first and receives every write (saves, config.cfg, screenshots, demos), so the shared game
++// folder is only read.
++//
++	if (com_userdir[0])
++	{
++		sprintf (pakfile, "%s/%s", com_userdir, COM_SkipPath (dir));
++		Sys_mkdir (pakfile);
++		strcpy (com_gamedir, pakfile);
++		search = Hunk_Alloc (sizeof(searchpath_t));
++		strcpy (search->filename, pakfile);
++		search->next = com_searchpaths;
++		com_searchpaths = search;
++	}
+ }
+ 
+ /*
+@@ -1735,6 +1753,11 @@
+ 	char    basedir[MAX_OSPATH];
+ 	searchpath_t    *search;
+ 
++// ignition-quake: -userdir <path>, the per-player folder for writes
++	i = COM_CheckParm ("-userdir");
++	if (i && i < com_argc-1)
++		strcpy (com_userdir, com_argv[i+1]);
++
+ //
+ // -basedir <path>
+ // Overrides the system supplied base directory (under GAMENAME)

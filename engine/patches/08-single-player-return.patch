@@ -1,0 +1,80 @@
+--- WinQuake/host.c
++++ WinQuake/host.c
+@@ -346,6 +346,30 @@
+ 	int		i;
+ 	client_t *client;
+ 
++	// ignition-quake: a single player whose page closed or reloaded comes back as a new client;
++	// keep what they carried for SV_ConnectClient. The game's own SetChangeParms gives each mod's
++	// parm layout; it takes keys and powerups off the player and caps health, as for a new level,
++	// so the items (parm1, keys included) and health (parm2) from before it are put back: they return
++	// mid-level. Timed powerups stay off: their timers aren't parms.
++	if (svs.maxclients == 1 && host_client->edict && host_client->spawned)
++	{
++		float	items = host_client->edict->v.items;
++		float	health = host_client->edict->v.health;
++
++		saveSelf = pr_global_struct->self;
++		pr_global_struct->self = EDICT_TO_PROG(host_client->edict);
++		PR_ExecuteProgram (pr_global_struct->SetChangeParms);
++		pr_global_struct->self = saveSelf;
++		for (i=0 ; i<NUM_SPAWN_PARMS ; i++)
++			sv_kept_parms[i] = (&pr_global_struct->parm1)[i];
++		if (health > 0)
++		{
++			sv_kept_parms[0] = (int)items & ~(IT_INVISIBILITY | IT_INVULNERABILITY | IT_SUIT | IT_QUAD);
++			sv_kept_parms[1] = health;
++		}
++		sv_kept_parms_valid = true;
++	}
++
+ 	if (!crash)
+ 	{
+ 		// send any final messages (don't check for errors)
+--- WinQuake/server.h
++++ WinQuake/server.h
+@@ -203,6 +203,10 @@
+ extern	cvar_t	timelimit;
+ 
+ extern	server_static_t	svs;				// persistant server info
++
++// ignition-quake: a dropped single player's parms, for their return (sv_main.c)
++extern	float		sv_kept_parms[NUM_SPAWN_PARMS];
++extern	qboolean	sv_kept_parms_valid;
+ extern	server_t		sv;					// local server
+ 
+ extern	client_t	*host_client;
+--- WinQuake/sv_main.c
++++ WinQuake/sv_main.c
+@@ -240,6 +240,10 @@
+ once for a player each game, not once for each level change.
+ ================
+ */
++// ignition-quake: the parms of a single player who dropped (SV_DropClient), for their return
++float		sv_kept_parms[NUM_SPAWN_PARMS];
++qboolean	sv_kept_parms_valid;
++
+ void SV_ConnectClient (int clientnum)
+ {
+ 	edict_t			*ent;
+@@ -281,6 +285,12 @@
+ 
+ 	if (sv.loadgame)
+ 		memcpy (client->spawn_parms, spawn_parms, sizeof(spawn_parms));
++	else if (svs.maxclients == 1 && sv_kept_parms_valid)
++	{
++		// ignition-quake: the single player coming back keeps what they carried
++		memcpy (client->spawn_parms, sv_kept_parms, sizeof(sv_kept_parms));
++		sv_kept_parms_valid = false;
++	}
+ 	else
+ 	{
+ 	// call the progs to get default spawn parms for the new client
+@@ -1057,6 +1067,7 @@
+ 
+ 	Con_DPrintf ("SpawnServer: %s\n",server);
+ 	svs.changelevel_issued = false;		// now safe to issue another
++	sv_kept_parms_valid = false;		// ignition-quake: a new map or a load: nobody returns into it
+ 
+ //
+ // tell all connected clients that we are going to a new level

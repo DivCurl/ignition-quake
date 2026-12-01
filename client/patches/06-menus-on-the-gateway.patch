@@ -1,0 +1,47 @@
+--- a/menu.c
++++ b/menu.c
+@@ -413,6 +413,17 @@
+ 		switch (m_singleplayer_cursor)
+ 		{
+ 		case 0:
++#ifdef __EMSCRIPTEN__
++			// ignition-quake: playing on the gateway's server, a new game is the start page's
++			// (the page asks, then goes there): no local game beside the gateway's
++			if (!sv.active && cls.state == ca_connected)
++			{
++				extern void qk_new_game (void);	// client/page.c
++
++				qk_new_game ();
++				break;
++			}
++#endif
+ 			if (sv.active)
+ 				if (!SCR_ModalMessage("Are you sure you want to\nstart a new game?\n"))
+ 					break;
+@@ -485,11 +496,12 @@
+ 
+ void M_Menu_Save_f (void)
+ {
+-	if (!sv.active)
++	// ignition-quake: a single-player game on the gateway's server saves there (client patch 03)
++	if (!sv.active && !(cls.state == ca_connected && !cls.demoplayback && cl.maxclients == 1))
+ 		return;
+ 	if (cl.intermission)
+ 		return;
+-	if (svs.maxclients != 1)
++	if (sv.active && svs.maxclients != 1)
+ 		return;
+ 	m_entersound = true;
+ 	m_state = m_save;
+@@ -550,7 +562,10 @@
+ 
+ 	// Host_Loadgame_f can't bring up the loading plaque because too much
+ 	// stack space has been used, so do it now
+-		SCR_BeginLoadingPlaque ();
++	// ignition-quake: not for a load on the gateway's server, which may refuse it (the plaque
++	// would stay up a minute); the server's level change shows its own
++		if (sv.active)
++			SCR_BeginLoadingPlaque ();
+ 
+ 	// issue the load command
+ 		Cbuf_AddText (va ("load s%i\n", load_cursor) );

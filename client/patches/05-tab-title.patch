@@ -1,0 +1,22 @@
+--- a/vid_sdl.c
++++ b/vid_sdl.c
+@@ -334,8 +334,9 @@
+     initialize_gl4es();
+ #endif
+ 
++    // ignition-quake: the window's title is the browser tab's ("Ignition Quake", as the family's pages)
+     window = SDL_CreateWindow(
+-        "Quake", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, vid.width, vid.height, flags
++        "Ignition Quake", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, vid.width, vid.height, flags
+     );
+ 
+     if (window == NULL)
+@@ -358,7 +359,7 @@
+ 
+     VID_SetPalette(palette);
+     format = SDL_AllocFormat(SDL_PIXELFORMAT_RGB888);
+-    SDL_SetWindowTitle(window, "Quake");
++    SDL_SetWindowTitle(window, "Ignition Quake");
+     // now know everything we need to know about the buffer
+     VGA_width = vid.width;
+     VGA_height = vid.height;
