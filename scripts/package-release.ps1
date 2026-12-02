@@ -101,7 +101,7 @@ foreach ($suffix in $Targets.Keys) {
     elseif (Test-Path $plain) {
         $problems += "$(Split-Path $plain -Leaf) is not signed"
         $modules += [pscustomobject]@{ File = $plain; For = $Targets[$suffix]; Signed = $false }
-    } else { throw "no module for $($Targets[$suffix]): $(Split-Path $signed -Leaf) (ignition-module\package-quake-modl.ps1)" }
+    } else { throw "no module for $($Targets[$suffix]): $(Split-Path $signed -Leaf) (ignition-module\package-quake-modl.ps1 -Target all)" }
 }
 
 if (-not $Repo) {

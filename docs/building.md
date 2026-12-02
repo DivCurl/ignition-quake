@@ -325,6 +325,11 @@ its own package: `-Target 2027` / `--target 2027` writes `quake-perspective-vX.Y
 (and `-ign2027-signed.modl`). The code is the same; only the declared minimum version (2027.2.0)
 differs. It's compiled against the 8.3 SDK.
 
+**Both at once.** `-Target all` / `--target all` writes both packages in one run and asks for the
+signing password just once. `-All` / `--all` builds everything the port makes, which for now is
+those same two. `-Demo` / `--demo` is there for a demo build, but this port has none yet, so it
+says so and stops. Each run ends with a short list of the files it wrote.
+
 **In the gateway** (`ignition-module/gateway/`):
 
 | Class | What it does |
@@ -375,8 +380,7 @@ the version in `module.xml`:
 A release, in order:
 
 1. Bump the version: `module.xml` (with the day's build number), `GatewayHook`, the poms.
-2. Build, then package and sign both targets (`package-quake-modl.ps1`, and again with
-   `-Target 2027`).
+2. Build, then package and sign both targets (`package-quake-modl.ps1 -Target all`).
 3. Run the version test on every Ignition version with `-Signed`, and update the README's
    compatibility table.
 4. Commit, tag (`git tag vX.Y.Z`), and push both.
