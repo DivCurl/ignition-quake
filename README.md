@@ -125,6 +125,10 @@ single-player game in headless Chrome with each renderer, and hosts and joins a 
 
 GLQuake needs WebGL; the software renderer doesn't.
 
+**Windows HDR displays:** with HDR on, Windows shows browser content with brighter dark tones, so
+the game looks washed out. Turn HDR off while playing (Win+Alt+B), or install a
+[profile](https://github.com/ledoge/win11hdr-srgb-to-gamma2.2-icm) that keeps the usual gamma 2.2 for SDR content.
+
 ### Game data
 
 | Data | Status | Notes |
