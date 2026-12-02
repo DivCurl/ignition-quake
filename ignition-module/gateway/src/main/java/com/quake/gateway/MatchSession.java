@@ -343,23 +343,40 @@ public final class MatchSession {
         }
     }
 
-    /** The name each browser hosted or joined this match with (for the admin's connection log). */
-    private final Map<String, String> names = new java.util.LinkedHashMap<String, String>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-            return size() > MAX_ADDRESSES;
-        }
-    };
+    /**
+     * The name each browser hosted or joined this match with (for the admin's connection log): a
+     * join waits in joins until its page connects, then moves to names. Joining costs nothing (a
+     * script can join with a new cookie each time), so joins that never connect only push out each
+     * other, never the names of players who connected.
+     */
+    private final Map<String, String> joins = recent(MAX_ADDRESSES), names = recent(MAX_ADDRESSES);
+
+    private static Map<String, String> recent(int max) {
+        return new java.util.LinkedHashMap<String, String>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                return size() > max;
+            }
+        };
+    }
 
     synchronized void rememberName(String browser, String name) {
         if (browser != null && name != null && !name.isEmpty()) {
-            names.put(browser, name);
+            joins.put(browser, name);
         }
     }
 
-    /** The name a browser hosted or joined this match with, or null. */
+    /** The name a browser hosted or joined this match with, or null: asked when its page connects. */
     synchronized String joinedName(String browser) {
-        return browser == null ? null : names.get(browser);
+        if (browser == null) {
+            return null;
+        }
+        String joined = joins.remove(browser);
+        if (joined != null) {
+            names.put(browser, joined);
+            return joined;
+        }
+        return names.get(browser);
     }
 
     private final java.util.concurrent.atomic.AtomicLong stalls = new java.util.concurrent.atomic.AtomicLong();
