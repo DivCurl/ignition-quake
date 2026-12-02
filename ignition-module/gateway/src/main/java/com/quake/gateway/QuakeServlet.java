@@ -143,7 +143,8 @@ public class QuakeServlet extends HttpServlet {
                 }
                 playerId(req, resp);
                 Players.Info me = signedIn(sm, req);
-                html(resp, Pages.play(m, MusicFiles.tracksJson(sm.getQuakeDir(), m.getSettings().game), me != null ? me.name : null));
+                html(resp, Pages.play(m, MusicFiles.tracksJson(sm.getQuakeDir(), m.getSettings().game),
+                        SessionManager.paksJson(sm.getQuakeDir(), m.getSettings().game), me != null ? me.name : null));
                 return;
             }
             case "join":   // a match link: a name, then the match

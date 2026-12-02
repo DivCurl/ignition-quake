@@ -20,6 +20,17 @@
   const asked = params.get('renderer') || localStorage.getItem('quake.renderer');
   const renderer = asked === 'soft' ? 'soft' : 'gl';   // the two builds; anything else is GLQuake
   const status = (t) => { $('status').textContent = t; };
+  // The browser may refuse the mouse (just after Esc, or when not asked from a click or key), and
+  // then the next click asks again. Every request, the page's and the engine's (SDL through
+  // Emscripten), has its refusal caught here, so none lands in the console as an unhandled error
+  const canvasLock = $('canvas').requestPointerLock;
+  if (canvasLock) {
+    $('canvas').requestPointerLock = function () {
+      const p = canvasLock.apply(this, arguments);
+      if (p && p.catch) p.catch(() => {});
+      return p;
+    };
+  }
   // The Player bar's Frame Rate (static/start.js): "120" (the default), "60", or "display"
   const fpsChoice = localStorage.getItem('quake.fps');
   const fpsCap = fpsChoice === 'display' ? 0 : fpsChoice === '60' ? 60 : 120;
@@ -250,8 +261,11 @@
     const dirs = G.game === 'id1' ? ['id1'] : ['id1', G.game];
     const files = {};
     for (const dir of dirs) {
-      for (let i = 0; i < 10; i++) {
-        const name = 'pak' + i + '.pak';
+      // The gateway lists the paks (G.paks), so the page never asks for one that isn't there (a
+      // browser logs each 404); without a list, ask for pak0, pak1, ... until one is missing
+      const listed = G.paks ? G.paks[dir] || [] : null;
+      for (let i = 0; i < (listed ? listed.length : 10); i++) {
+        const name = listed ? listed[i] : 'pak' + i + '.pak';
         const data = await fetchPak(db, dir, name, (got, total) => {
           status('Loading ' + dir + '/' + name + (total ? ' ' + Math.round(got * 100 / total) + '%' : ''));
         });

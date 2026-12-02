@@ -547,6 +547,29 @@ public final class SessionManager {
                 + new File(quakeDir, "id1");
     }
 
+    /**
+     * {"id1":["pak0.pak","pak1.pak"],...}: the paks the play page loads, for Quake (id1) and the
+     * game when it's another. Numbered from pak0 up to the first missing one, as the engine loads
+     * them; names as data/GAME/pakN.pak serves them. The page asks for no other pak, so a browser
+     * logs no 404 for one that isn't there.
+     */
+    static String paksJson(File quakeDir, String game) {
+        StringBuilder sb = new StringBuilder("{");
+        for (String dir : "id1".equals(game) ? new String[] {"id1"} : new String[] {"id1", game}) {
+            File d = anyCase(quakeDir, dir);
+            sb.append(sb.length() > 1 ? "," : "").append(Pages.jsonString(dir)).append(":[");
+            for (int i = 0; i < 10; i++) {
+                File f = anyCase(d, "pak" + i + ".pak");
+                if (f == null || !f.isFile()) {
+                    break;
+                }
+                sb.append(i > 0 ? "," : "").append(Pages.jsonString("pak" + i + ".pak"));
+            }
+            sb.append(']');
+        }
+        return sb.append('}').toString();
+    }
+
     /** Most branding images shown on the start page. */
     static final int MAX_BRANDING = 3;
 

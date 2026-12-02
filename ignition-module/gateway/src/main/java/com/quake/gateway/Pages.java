@@ -504,11 +504,12 @@ final class Pages {
     /**
      * The play page: Quake's own client in the browser (client/web/play.js), playing on its game's
      * server on the gateway. One bar over the game, an overlay when it ends. music is the game's CD
-     * tracks (MusicFiles.tracksJson); name the signed-in player's, or null (the page's own, from the
-     * start page). kit: the level a game started with all weapons, ammo and armor on (the page gives them each time
-     * that level begins), or null.
+     * tracks (MusicFiles.tracksJson); paks the paks it loads (SessionManager.paksJson); name the
+     * signed-in player's, or null (the page's own, from the start page). kit: the level a game
+     * started with all weapons, ammo and armor on (the page gives them each time that level
+     * begins), or null.
      */
-    static String play(MatchSession m, String music, String name) {
+    static String play(MatchSession m, String music, String paks, String name) {
         MatchSession.Settings ms = m.getSettings();
         boolean single = ms.mode == MatchSession.Mode.SINGLE;
         String mode = single ? "single" : ms.mode == MatchSession.Mode.COOP ? "coop" : "deathmatch";
@@ -519,6 +520,7 @@ final class Pages {
                 + "," + jsonString("label") + ":" + jsonString(label)
                 + "," + jsonString("address") + ":" + jsonString(m.getAddress())
                 + "," + jsonString("music") + ":" + music
+                + "," + jsonString("paks") + ":" + paks
                 + "," + jsonString("kit") + ":" + jsonString(single && ms.kit ? ms.map : null)
                 + "," + jsonString("name") + ":" + jsonString(name) + "}";
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
