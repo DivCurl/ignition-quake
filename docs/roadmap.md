@@ -14,6 +14,7 @@ Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold*
 - [M3 — Games on the gateway](#m3--games-on-the-gateway)
 - [M4 — Players and saves](#m4--players-and-saves)
 - [M5 — Release 1.0.0](#m5--release-100)
+- [M6 — Release 1.1.0](#m6--release-110)
 - [Later](#later)
 - [Decisions](#decisions)
 
@@ -29,6 +30,7 @@ Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold*
 | [M3 — Games on the gateway](#m3--games-on-the-gateway) | Single-player servers, matches, saves and reconnects | Done (2026-11-30) |
 | [M4 — Players and saves](#m4--players-and-saves) | Anonymous or signed-in players, the Saves card, the family's pages | Done (2026-11-30) |
 | [M5 — Release 1.0.0](#m5--release-100) | Version-tested, latency-checked, documented, packaged | Done (2026-12-01) |
+| [M6 — Release 1.1.0](#m6--release-110) | Usage numbers and a connection log for the admin | In progress: the owner's play test |
 
 ---
 
@@ -106,6 +108,18 @@ The "make it actually shippable" milestone. The release is 1.0.0, on a fresh pub
 | Playtest fixes | Done | On a 240 Hz display: every mouse movement counts, the Player bar's Frame Rate (Up to 120, Up to 60, Display Rate), GLQuake's HUD at 2x, the play bar's frame rate and round trip; `scripts/lib/mouse-lag.js` measures it ([Mouse test](building.md#mouse-test)) |
 | Start page as Quake II's | Done | Single Player's Level list with the level names, a later level with all weapons, full ammo and body armor, Continue My Game; Name in Matches; End for a match's host; the games' memory and traffic |
 
+## M6 — Release 1.1.0
+
+The first update. Mostly for the admin, who can now see whether anyone actually plays.
+
+| Deliverable | Status | Notes |
+|---|---|---|
+| Metrics page and connection log | Done | Usage over time (counts only, two years in about a megabyte) and who connected when, kept 30 days or Off. See [Deployment](deployment.md#metrics-and-the-connection-log) |
+| Behind a reverse proxy | Done | A trusted proxy's host is accepted, and nginx in front of the gateway is tested and documented ([Reverse proxies](deployment.md#reverse-proxies)) |
+| Build every module at once | Done | `-Target all` builds the 8.3 and 2027 modules in one go, asking for the signing password once ([Build and package the module](building.md#build-and-package-the-module)) |
+| Version tests | Done | The unsigned 1.1.0 build passes the smoke test on all five Ignition versions, 8.3.0 to 2027.2.0-beta2 |
+| Signed modules and the release | In progress | Unsigned 1.1.0 builds made; the owner's play test, signing and release remain |
+
 ---
 
 ## Later
@@ -117,7 +131,6 @@ The "make it actually shippable" milestone. The release is 1.0.0, on a fresh pub
 | Mouse recapture hint | Idea | A "Click to capture the mouse" hint when the browser lets the mouse go, as Quake II's play page has |
 | Sound in time with the picture | Idea | A shorter mix-ahead once the game runs, as the other route C ports do |
 | GLQuake's model meshes kept | Idea | GLQuake meshes its models on every visit; keeping them in IndexedDB would save that |
-| Metrics page and connection log | Done | For the admin: usage over time (counts only, two years in about a megabyte) and who connected when, kept 30 days or Off. See [Deployment](deployment.md#metrics-and-the-connection-log) |
 | QuakeSpasm's protocol 666 | Idea | Bigger limits for modern maps |
 | Build-time compilation of the engine | Idea | Chicory's Maven plugin; removes the compile at gateway start |
 | Compiled against the 2027 SDK | Idea | The 2027 build passes on 2027.2.0-beta2 but is compiled against the 8.3 SDK |
