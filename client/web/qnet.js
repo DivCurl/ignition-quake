@@ -11,7 +11,8 @@
 //                    [3][port u16]  that socket closed
 //   gateway -> page  [1][to port u16][from address u32][from port u16] packet
 // Text from the gateway: "addr:N" once, this page's address, right after the WebSocket opens;
-// "pong:T" for each "ping:T" the page sends (every 2 s), for the round trip (qnet.rtt, ms).
+// "pong:T" for each "ping:T" the page sends (every 2 s), for the round trip (qnet.rtt, ms). The play
+// page also sends "fps:N,N,..." (qnet.text), its frame rates for the gateway's Metrics page.
 
 (function () {
   'use strict';
@@ -97,6 +98,11 @@
       ws.onclose = null;
       ws.close();
       ws = null;
+    },
+
+    /** A text message to the gateway ("fps:..."), if the WebSocket is open. */
+    text(s) {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(s);
     },
 
     /** This page's address as a dotted string (10.x.y.z). */

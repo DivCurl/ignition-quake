@@ -76,3 +76,6 @@ Thumbs.db
 
 # Page mockups (local only)
 media/mockups/
+
+# Spike and check output (spike/metrics/build/)
+spike/*/build/

@@ -97,6 +97,45 @@ public final class SessionManager {
         reaper.scheduleWithFixedDelay(this::sample, 2, 2, TimeUnit.SECONDS);
         reaper.scheduleWithFixedDelay(this::sweep, 1, 60, TimeUnit.MINUTES);
         watchGc();
+        // The admin's Metrics page (usage over time, counts only) and connection log, in the Quake folder
+        usage = new UsageSource(this);
+        history = new History(new File(quakeDir, "metrics/history"), usage, this::historyMapTitle);
+        connections = new ConnectionLog(new File(quakeDir, "connections"), new File(quakeDir, "connection-log.properties"));
+        connections.maps(id -> {
+            MatchSession m = getMatch(id);
+            return m == null || m.isEnded() ? null : m.getMap();
+        });
+    }
+
+    // ── Metrics and the connection log ───────────────────────────────────────
+
+    private final UsageSource usage;
+    private final History history;
+    private final ConnectionLog connections;
+
+    /** The Metrics page's readings: pages in games, their sessions. */
+    UsageSource getUsage() {
+        return usage;
+    }
+
+    /** Usage over time, for the Metrics page. */
+    History getHistory() {
+        return history;
+    }
+
+    /** The admin's connection log. */
+    ConnectionLog getConnections() {
+        return connections;
+    }
+
+    /** A map's level name for the Metrics page: "e1m1", or "hipnotic/start" for a mission pack's or mod's. */
+    private String historyMapTitle(String key) {
+        int slash = key.indexOf('/');
+        try {
+            return slash < 0 ? mapTitle("id1", key) : mapTitle(key.substring(0, slash), key.substring(slash + 1));
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     // ── Resource use ─────────────────────────────────────────────────────────
@@ -626,6 +665,8 @@ public final class SessionManager {
             m.stop("The gateway module was stopped");
         }
         matches.clear();
+        history.close();       // a last reading: the games just stopped count as ended
+        connections.close();   // what's open ends now
     }
 
     private static String rootMessage(Throwable t) {

@@ -117,7 +117,7 @@ The "make it actually shippable" milestone. The release is 1.0.0, on a fresh pub
 | Mouse recapture hint | Idea | A "Click to capture the mouse" hint when the browser lets the mouse go, as Quake II's play page has |
 | Sound in time with the picture | Idea | A shorter mix-ahead once the game runs, as the other route C ports do |
 | GLQuake's model meshes kept | Idea | GLQuake meshes its models on every visit; keeping them in IndexedDB would save that |
-| Purge player files, metrics page | Idea | The family's plans: the admin deletes old players' files from the page, and a page of usage over time |
+| Metrics page and connection log | Done | For the admin: usage over time (counts only, two years in about a megabyte) and who connected when, kept 30 days or Off. See [Deployment](deployment.md#metrics-and-the-connection-log) |
 | QuakeSpasm's protocol 666 | Idea | Bigger limits for modern maps |
 | Build-time compilation of the engine | Idea | Chicory's Maven plugin; removes the compile at gateway start |
 | Compiled against the 2027 SDK | Idea | The 2027 build passes on 2027.2.0-beta2 but is compiled against the 8.3 SDK |
@@ -141,3 +141,4 @@ The calls that shaped the project, newest last.
 | 2026-11-30 | Whole paks kept in IndexedDB; per-map packs only if first-load times call for them |
 | 2026-11-30 | Players anonymous by default, or signed in with a name and password, as in Quake II |
 | 2026-11-30 | The release is 1.0.0, on a fresh public history |
+| 2026-12-02 | A Metrics page and a connection log for the admin only, as Quake II's: counts only in a private store with fixed retention; the log on by default with a notice, kept 30 days or Off, with trusted proxies for `X-Forwarded-For`, which the lockouts use too. The play page sends its frame rate over the game's WebSocket, and each game server counts its stalls |

@@ -69,6 +69,8 @@ flowchart LR
 | `QuakeServlet`, `Pages`, `ControlsPage` | gateway | Pages, the browser client and its game data, the music, health JSON |
 | `QuakeNetServlet` | gateway | One WebSocket per play page, a host on the gateway's network that reaches only its own game's server |
 | `Players` | gateway | Signed-in players' folders, the Saves card's list, the hourly saves sweep |
+| `History`, `UsageSource` | gateway | The Metrics page's history: a reading every 10 seconds (pages in games, the servers' CPU and stalls, the play pages' frame rates), a row a minute, rolled up into quarter hours and days |
+| `ConnectionLog`, `MetricsRoutes` | gateway | The admin's connection log (a file a day), and the Metrics and Connections pages (`static/metrics.js`, `static/connections.js`) |
 | `SessionManager` | gateway | Compiles the engine once; the games and matches, their caps; the shared `NetHub` |
 | `MatchSession` | gateway | One dedicated server on its own thread: a single-player game or a match |
 | `QuakeEngine`, `NetHub` | gateway (`headless-renderer`) | One Chicory instance of `quake.wasm`; the network every server and page is on |
@@ -159,6 +161,16 @@ code writes it only as the game quits.
 would on a CD (`client/cd_web.c`), and the page plays `GAME/music/trackNN.ogg` from the gateway in
 an audio element, at the game's CD Music Volume (`bgmvolume`). A mission pack's tracks come from its
 own `music/` folder first, then Quake's.
+
+**Metrics and connections.** For the admin's two pages. `History` keeps usage over time in
+`user-lib/quake/metrics/history/`: counts only, read every 10 seconds from what the module already
+knows (`UsageSource`: the pages in each game, its map, CPU and stall counter), plus each play page's
+frames per second, sent over its WebSocket while it shows a level. Peaks stay peaks and the frame
+rate histograms are merged as minutes roll up into quarter hours and days, so a year's median is a
+real median. `ConnectionLog` writes a line when a page's WebSocket opens and another when it closes
+(or when a start page visit goes quiet), a file a day, with running totals and limits per day and
+per address. It shares nothing with the history. The pages draw their charts as plain SVG, no
+library.
 
 **Host interface.** The Java side (`QuakeEngine`) drives the server engine through exports from
 `engine/`. The ones a server uses:

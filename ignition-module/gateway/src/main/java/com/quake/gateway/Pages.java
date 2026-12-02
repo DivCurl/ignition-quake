@@ -26,6 +26,9 @@ final class Pages {
     private Pages() {
     }
 
+    /** Quake's accent: titles, borders, buttons */
+    static final String ACCENT = "#c87533";
+
     private static final String STYLE = ""
             + "* { box-sizing: border-box; margin: 0; padding: 0; }\n"
             + "body { background: #0d0d0d; color: #c8c8c8; font-family: 'Courier New', monospace; }\n"
@@ -64,6 +67,7 @@ final class Pages {
             + ".footer-note { color: #808080; font-size: 11px; letter-spacing: 1px; }\n"
             + ".footer-note a { color: #9a9a9a; }\n"
             + ".footer-note a:hover { color: #ddd; }\n"
+            + ".footer-notice { color: #6e6e6e; font-size: 11px; margin-top: 6px; }\n"
             + ".btn-row { display: flex; gap: 12px; }\n"
             + ".btn-row .btn { flex: 1; }\n"
             + ".btn-alt { background: #1a1a1a; color: #ddd; border-color: #555; }\n"
@@ -192,24 +196,7 @@ final class Pages {
           .append("</div></div>")
           .append("<div class=\"dialog\" id=\"adminDialog\"><div class=\"dialog-box\" id=\"adminBox\"></div></div>")
           .append("<div class=\"page\">")
-          .append("<div class=\"header\"><div class=\"header-row\">")
-          .append("<img class=\"header-logo\" src=\"/system/quake/static/quake-emblem.jpg\" alt=\"Quake\">")
-          .append("<div class=\"header-text\"><div class=\"header-title\">Ignition Quake</div>")
-          .append("<div class=\"header-desc\">Perspective Gateway Module</div>")
-          .append("<div class=\"header-credit\">by <a href=\"https://github.com/DivCurl\" target=\"_blank\" rel=\"noopener\">DivCurl</a></div>")
-          .append("</div></div>");
-        if (sm != null) {
-            List<String> logos = sm.brandingFiles();
-            if (!logos.isEmpty()) {
-                sb.append("<div class=\"branding-row\">");
-                for (String f : logos) {
-                    sb.append("<img class=\"branding-logo\" src=\"/system/quake/branding/").append(esc(urlPart(f)))
-                      .append("\" alt=\"\" onerror=\"this.style.display='none'\">");
-                }
-                sb.append("</div>");
-            }
-        }
-        sb.append("</div>");
+          .append(header(sm));
 
         if (sm == null) {
             sb.append("<div class=\"warn\" style=\"margin-top:20px\">The Quake module is not running. Check the gateway log.</div>");
@@ -228,6 +215,7 @@ final class Pages {
           .append("<span class=\"sep\">|</span><span>Game Data: ").append(data == null ? "<span class=\"ok\">Ready</span>" : "Missing").append("</span>")
           .append("<span class=\"stat-links\">")
           .append("<a class=\"stat-link\" href=\"/system/quake/controls\" target=\"_blank\" rel=\"noopener\">[Controls Help]</a>")
+          .append(admin ? "<a class=\"stat-link\" href=\"/system/quake/metrics\">[Metrics]</a>" : "")
           .append("<a class=\"stat-link\" href=\"#\" id=\"adminLink\">[Admin Settings]</a>")
           .append("<a class=\"stat-link\" href=\"/system/quake\">[Refresh]</a>")
           .append("</span></div>");
@@ -468,14 +456,49 @@ final class Pages {
                   rt.maxMemory() / 1073741824.0))
           .append(String.format(Locale.ROOT, " &middot; Game data served %.1f MB", QuakeServlet.DATA_SERVED.get() / 1048576.0))
           .append("</div><div class=\"error\" id=\"endErr\"></div></div>");
-        sb.append("<div class=\"footer\"><div class=\"footer-note\">IGNITION QUAKE &nbsp;&middot;&nbsp; GNU GPL v3 &nbsp;&middot;&nbsp; ")
-          .append("<a href=\"https://github.com/DivCurl/ignition-quake\" target=\"_blank\" rel=\"noopener\">github.com/DivCurl/ignition-quake</a>")
-          .append(" &nbsp;&middot;&nbsp; <a href=\"/system/quake/licenses\" target=\"_blank\" rel=\"noopener\">Licenses</a></div></div>");
+        sb.append(footer(sm));
 
         sb.append("<script>window.QUAKE_MAPS = ").append(mapsJson(sm, available)).append(";</script>")
           .append("<script src=\"/system/quake/static/start.js\"></script>")
           .append("<script src=\"/system/quake/static/admin.js\"></script>");
         return sb.append("</div></body></html>").toString();
+    }
+
+    /** A page's head in the start page's style (with more CSS of its own), and the body's start. */
+    static String head(String title, String css) {
+        return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + "<title>" + esc(title) + "</title><style>" + STYLE + DIALOG_STYLE + css + "</style></head><body>";
+    }
+
+    /** The header: emblem, title, the module, its author, and the gateway's own logos under it. */
+    static String header(SessionManager sm) {
+        StringBuilder sb = new StringBuilder("<div class=\"header\"><div class=\"header-row\">")
+          .append("<img class=\"header-logo\" src=\"/system/quake/static/quake-emblem.jpg\" alt=\"Quake\">")
+          .append("<div class=\"header-text\"><div class=\"header-title\">Ignition Quake</div>")
+          .append("<div class=\"header-desc\">Perspective Gateway Module</div>")
+          .append("<div class=\"header-credit\">by <a href=\"https://github.com/DivCurl\" target=\"_blank\" rel=\"noopener\">DivCurl</a></div>")
+          .append("</div></div>");
+        List<String> logos = sm != null ? sm.brandingFiles() : List.of();
+        if (!logos.isEmpty()) {
+            sb.append("<div class=\"branding-row\">");
+            for (String f : logos) {
+                sb.append("<img class=\"branding-logo\" src=\"/system/quake/branding/").append(esc(urlPart(f)))
+                  .append("\" alt=\"\" onerror=\"this.style.display='none'\">");
+            }
+            sb.append("</div>");
+        }
+        return sb.append("</div>").toString();
+    }
+
+    /** The footer, with the connection log's notice while it records (Admin Settings). */
+    static String footer(SessionManager sm) {
+        return "<div class=\"footer\"><div class=\"footer-note\">IGNITION QUAKE &nbsp;&middot;&nbsp; GNU GPL v3 &nbsp;&middot;&nbsp; "
+                + "<a href=\"https://github.com/DivCurl/ignition-quake\" target=\"_blank\" rel=\"noopener\">github.com/DivCurl/ignition-quake</a>"
+                + " &nbsp;&middot;&nbsp; <a href=\"/system/quake/licenses\" target=\"_blank\" rel=\"noopener\">Licenses</a></div>"
+                + (sm != null && sm.getConnections().recording()
+                        ? "<div class=\"footer-notice\">This gateway records connections (address, time, name) for its admin.</div>" : "")
+                + "</div>";
     }
 
     /**

@@ -63,6 +63,8 @@ import java.util.regex.Pattern;
  * POST /system/quake/player/signout   signs out (this browser's game in the player's folder ends)
  * POST /system/quake/player/deletesave  game, save: deletes one of the signed-in player's saves
  * GET  /system/quake/saves.json?game=ID  that single-player game's saves, for its page (the menus)
+ * GET  /system/quake/metrics, connections  the admin's Metrics and Connections pages, their data
+ * POST /system/quake/connections/ACTION    and the connection log's settings (MetricsRoutes)
  * </pre>
  *
  * POSTs must come from a page this gateway served (Origin checked). With a play password on,
@@ -112,14 +114,26 @@ public class QuakeServlet extends HttpServlet {
             return;
         }
         if (path.equals("admin/state")) {
+            if (sm != null) {
+                sm.getConnections().seen(browserId(req));   // the start page's own request: its visit goes on
+            }
             adminState(sm, req, resp);
             return;
         }
+        if (MetricsRoutes.handlesGet(path)) {   // the admin's Metrics and Connections pages
+            MetricsRoutes.get(sm, path, req, resp);
+            return;
+        }
         switch (path) {
-            case "":
+            case "": {
                 String viewer = playerId(req, resp);   // give a new browser its id
-                html(resp, Pages.landing(sm, sm != null && isAdmin(sm, req), req.getParameter("match"), viewer, signedIn(sm, req)));
+                Players.Info me = signedIn(sm, req);
+                if (sm != null) {   // a visit in the connection log (while it records)
+                    sm.getConnections().visit(viewer, sm.getConnections().where(req), me == null ? null : me.name);
+                }
+                html(resp, Pages.landing(sm, sm != null && isAdmin(sm, req), req.getParameter("match"), viewer, me));
                 return;
+            }
             case "play": {   // a game: a player's own single-player game, or a match
                 MatchSession m = sm != null ? sm.getMatch(req.getParameter("game")) : null;
                 boolean mine = m != null && (m.getSettings().mode != MatchSession.Mode.SINGLE || canControl(sm, req, m));
@@ -181,6 +195,11 @@ public class QuakeServlet extends HttpServlet {
         }
         if (!isSameOrigin(req)) {
             error(resp, 403, "Requests must come from this gateway's own pages.");
+            return;
+        }
+        sm.getConnections().seen(browserId(req));   // the start page's actions: its visit goes on
+        if (MetricsRoutes.handlesPost(path)) {   // Admin Settings' connection log
+            MetricsRoutes.post(sm, path, req, resp);
             return;
         }
         if (path.startsWith("admin/")) {
@@ -293,6 +312,7 @@ public class QuakeServlet extends HttpServlet {
                 boolean hostJoins = !"0".equals(param(req, "join", "1"));
                 try {
                     MatchSession m = sm.createMatch(ms);
+                    m.rememberName(browser, ms.hostName);   // for the admin's connection log
                     // The host's page opens the match as any player's does; "Start Server Only" opens none
                     json(resp, 200, "{" + q("match") + ":" + Pages.jsonString(m.getId())
                             + (hostJoins ? "," + q("game") + ":" + Pages.jsonString(m.getId()) : "") + "}");
@@ -302,7 +322,8 @@ public class QuakeServlet extends HttpServlet {
                 return;
             }
             case "join": {
-                if (playerName(req, signedIn(sm, req)) == null) {
+                String joinName = playerName(req, signedIn(sm, req));
+                if (joinName == null) {
                     error(resp, 400, "A name is 1 to 15 letters, digits, spaces, dots, dashes or underscores.");
                     return;
                 }
@@ -315,7 +336,7 @@ public class QuakeServlet extends HttpServlet {
                     error(resp, 503, "That match is full (" + m.getSettings().maxPlayers + " players).");
                     return;
                 }
-                playerId(req, resp);
+                m.rememberName(playerId(req, resp), joinName);   // for the admin's connection log
                 json(resp, 200, "{" + q("game") + ":" + Pages.jsonString(m.getId()) + "}");
                 return;
             }
@@ -400,8 +421,8 @@ public class QuakeServlet extends HttpServlet {
             return;
         }
         AccessControl ac = sm.getAccess();
-        String addr = "player:" + req.getRemoteAddr();      // counted apart from the play and admin passwords
-        String newAddr = "newplayer:" + req.getRemoteAddr();
+        String addr = "player:" + clientAddr(sm, req);      // counted apart from the play and admin passwords
+        String newAddr = "newplayer:" + clientAddr(sm, req);
         boolean create = "1".equals(req.getParameter("create"));
         if (ac.isLockedOut(addr) || (create && ac.isLockedOut(newAddr))) {
             error(resp, 429, TOO_MANY);
@@ -523,6 +544,15 @@ public class QuakeServlet extends HttpServlet {
         return null;
     }
 
+    /**
+     * The client's address, which the password lockouts count by: behind a trusted proxy (Admin
+     * Settings, Connection Log) the address it forwards, so one player's wrong guesses don't lock
+     * out everyone behind the proxy.
+     */
+    static String clientAddr(SessionManager sm, HttpServletRequest req) {
+        return sm.getConnections().address(req);
+    }
+
     static boolean isAdmin(SessionManager sm, HttpServletRequest req) {
         return sm.getAccess().isAdmin(cookie(req, ADMIN_COOKIE));
     }
@@ -564,7 +594,7 @@ public class QuakeServlet extends HttpServlet {
             ok(resp, null);
             return;
         }
-        String addr = "play:" + req.getRemoteAddr();   // counted apart from the admin's attempts
+        String addr = "play:" + clientAddr(sm, req);   // counted apart from the admin's attempts
         if (ac.isLockedOut(addr)) {
             error(resp, 429, TOO_MANY);
             return;
@@ -611,7 +641,7 @@ public class QuakeServlet extends HttpServlet {
     private static void adminPost(SessionManager sm, String action, HttpServletRequest req, HttpServletResponse resp)
             throws IOException {
         AccessControl ac = sm.getAccess();
-        String addr = "admin:" + req.getRemoteAddr();
+        String addr = "admin:" + clientAddr(sm, req);
         switch (action) {
             case "setup": {
                 if (ac.isLockedOut(addr)) {

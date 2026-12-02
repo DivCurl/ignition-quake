@@ -408,13 +408,26 @@
     noteUntil = performance.now() + ms;
     status(text);
   }
+  // The frame rate for the gateway's Metrics page: each second's frames while a level shows (not
+  // loading, not hidden), sent over the game's WebSocket five seconds at a time ("fps:N,N,...")
+  let fpsSent = [], fpsLevel = false;
   setInterval(() => {
     if (!started || ended) return;
     const now = performance.now(), c = $('canvas');
     const parts = [renderer === 'soft' ? 'Software' : 'GLQuake'];
     if (c.width) parts.push(c.width + 'x' + c.height);
     const f = Module.ccall('qk_frames', 'number', [], []);
-    if (lastFrames >= 0 && !document.hidden && now > lastAt) parts.push(Math.round((f - lastFrames) * 1000 / (now - lastAt)) + ' fps');
+    const inLevel = !!stats.map && !document.hidden;
+    if (lastFrames >= 0 && !document.hidden && now > lastAt) {
+      const fps = Math.round((f - lastFrames) * 1000 / (now - lastAt));
+      parts.push(fps + ' fps');
+      if (inLevel && fpsLevel && now - lastAt > 500) fpsSent.push(fps);
+    }
+    fpsLevel = inLevel;
+    if (fpsSent.length >= 5) {
+      Module.qnet.text('fps:' + fpsSent.join(','));
+      fpsSent = [];
+    }
     lastFrames = f;
     lastAt = now;
     if (Module.qnet.rtt >= 0) parts.push(Math.round(Module.qnet.rtt) + ' ms');

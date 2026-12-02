@@ -47,13 +47,15 @@ import java.util.concurrent.atomic.AtomicInteger;
  * own game's server: a single-player game only from the browser that started it (or the admin), a
  * match from anyone allowed to play. A browser's page gets the address it had in that game before,
  * when it is free, so a reload or a reconnect after a crash takes the player's place back on the
- * server (id's rule), rather than waiting out the old connection.
+ * server (id's rule), rather than waiting out the old connection. Each page in a game is a session
+ * in the Metrics page's history and a connection in the admin's log.
  *
  * <pre>
  * page -> gateway  [1][source port u16][to address u32][to port u16] packet
  *                  [2][port u16]  the page's engine opened a socket on that port
  *                  [3][port u16]  and closed it
  *                  "ping:T"       (text) for the round trip, every 2 s
+ *                  "fps:N,N,..."  (text) the frame rates of the last seconds in a level, every 5 s
  * gateway -> page  [1][to port u16][from address u32][from port u16] packet
  *                  "addr:N"       the page's address, once, when the socket opens
  *                  "pong:T"       for each "ping:T" the page sends (every 2 s): its round trip
@@ -99,7 +101,13 @@ public class QuakeNetServlet extends JettyWebSocketServlet {
             boolean allowed = game != null && !game.isEnded() && QuakeServlet.isSameOrigin(http) && QuakeServlet.playAllowed(sm, http)
                     && (game.getSettings().mode != MatchSession.Mode.SINGLE || QuakeServlet.isAdmin(sm, http)
                         || java.util.Objects.equals(QuakeServlet.browserId(http), game.getSettings().owner));
-            return new Handler(allowed, game, QuakeServlet.browserId(http));
+            Handler h = new Handler(allowed, game, QuakeServlet.browserId(http));
+            if (allowed) {   // for the connection log: where from, and who (a sign-in's name)
+                h.where = sm.getConnections().where(http);
+                Players.Info me = QuakeServlet.signedIn(sm, http);
+                h.signedName = me == null ? null : me.name;
+            }
+            return h;
         });
     }
 
@@ -127,7 +135,11 @@ public class QuakeNetServlet extends JettyWebSocketServlet {
         private final java.util.Set<Integer> ports = new java.util.HashSet<>();
         private long second;
         private int packets, connects;
-        private long lastPong;
+        private long lastPong, lastFps;
+        /** Where the page connected from and its sign-in name; its session and connection (null: none) */
+        volatile ConnectionLog.Where where;
+        volatile String signedName;
+        private String session, logged;
 
         Handler(boolean allowed, MatchSession game, String browser) {
             this.allowed = allowed;
@@ -153,14 +165,56 @@ public class QuakeNetServlet extends JettyWebSocketServlet {
 
         private void leave() {
             NetHub.Host h;
+            String s, c;
             synchronized (this) {
                 h = host;
                 host = null;
+                s = session;
+                c = logged;
+                session = null;
+                logged = null;
             }
             if (h != null) {
                 h.close();
                 PAGES.decrementAndGet();
                 game.pageClosed();
+            }
+            SessionManager sm = GatewayHook.getSessionManager();
+            if (sm != null) {
+                if (s != null) {
+                    sm.getUsage().unlinked(s);
+                }
+                if (c != null) {
+                    sm.getConnections().closed(c);
+                }
+            }
+        }
+
+        /** The page is in the game: a session for the Metrics page, a connection in the admin's log. */
+        private void record(SessionManager sm) {
+            String key = (browser != null ? browser : "page-" + System.identityHashCode(this)) + ":" + game.getId();
+            sm.getUsage().linked(key);
+            String c = null;
+            if (where != null) {
+                MatchSession.Settings ms = game.getSettings();
+                boolean single = ms.mode == MatchSession.Mode.SINGLE;
+                // The sign-in name; in a match, else the name typed to host or join it; else Anonymous
+                String name = signedName != null ? signedName : single ? null : game.joinedName(browser);
+                String mode = single ? ms.game : ms.mode == MatchSession.Mode.COOP ? "coop" : "deathmatch";
+                c = sm.getConnections().opened(browser, name, signedName != null, game.getId(), single ? "single" : "match",
+                        mode, game.getMap(), where);
+            }
+            boolean gone;
+            synchronized (this) {
+                gone = host == null;   // replaced or closed meanwhile
+                if (!gone) {
+                    session = key;
+                    logged = c;
+                }
+            }
+            if (gone) {
+                sm.getUsage().unlinked(key);
+                sm.getConnections().closed(c);
             }
         }
 
@@ -193,11 +247,14 @@ public class QuakeNetServlet extends JettyWebSocketServlet {
             }
             game.rememberAddress(browser, h.address());
             h.setReceiver(this::toPage);
-            host = h;
+            synchronized (this) {
+                host = h;
+            }
             PAGES.incrementAndGet();
             game.pageOpened();
             session.sendText("addr:" + h.address(), Callback.NOOP);
             logger.debug("Quake: browser client joined the network at {}", h.addressString());
+            record(sm);
         }
 
         /** A packet for the page: sent unless too many are still waiting to go out. */
@@ -214,11 +271,38 @@ public class QuakeNetServlet extends JettyWebSocketServlet {
             s.sendBinary(b, Callback.from(unsent::decrementAndGet, x -> unsent.decrementAndGet()));
         }
 
-        /** "ping:T", answered "pong:T": the play page's round trip. More than 4 a second are ignored. */
+        /**
+         * "ping:T", answered "pong:T": the play page's round trip. More than 4 a second are ignored.
+         * "fps:N,N,...": the page's frame rates, a second each, about every 5 s while it shows a level
+         * (for the Metrics page's history).
+         */
         @OnWebSocketMessage
         public void onText(String message) {
             Session s = ws;
-            if (s == null || host == null || message == null || !message.startsWith("ping:") || message.length() > 40) {
+            if (s == null || host == null || message == null) {
+                return;
+            }
+            if (message.startsWith("fps:") && message.length() <= 80) {
+                long now = System.nanoTime();
+                SessionManager sm = GatewayHook.getSessionManager();
+                if (sm == null || now - lastFps < 3_000_000_000L) {
+                    return;
+                }
+                lastFps = now;
+                String[] parts = message.substring(4).split(",", 11);
+                for (int i = 0; i < Math.min(10, parts.length); i++) {
+                    try {
+                        int f = Integer.parseInt(parts[i].trim());
+                        if (f > 0 && f <= 1000) {
+                            sm.getHistory().fps(f);
+                        }
+                    } catch (NumberFormatException e) {
+                        // not a number: skipped
+                    }
+                }
+                return;
+            }
+            if (!message.startsWith("ping:") || message.length() > 40) {
                 return;
             }
             long now = System.nanoTime();

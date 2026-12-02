@@ -47,6 +47,8 @@ public final class MatchSession {
 
     /** The server runs at Quake's own frame cap. */
     private static final int SERVER_FPS = 72;
+    /** A wait longer than this between two passes of the server's loop is a stall (the Metrics page) */
+    private static final long STALL_NANOS = 100_000_000L;
 
     /**
      * A single-player game is its one page's: it ends this long after the page closes (time enough to
@@ -195,7 +197,14 @@ public final class MatchSession {
             long periodNs = 1_000_000_000L / SERVER_FPS;
             long next = System.nanoTime();
             long nextPoll = 0;
+            long lastPass = 0;
             while (running) {
+                // A stall: over 100 ms between two passes, once the game is ready (its first map's load isn't one)
+                long pass = System.nanoTime();
+                if (lastPass != 0 && pass - lastPass > STALL_NANOS && ready.getCount() == 0) {
+                    stalls.incrementAndGet();
+                }
+                lastPass = pass;
                 engine.frame();
                 long now = System.currentTimeMillis();
                 if (now >= nextPoll) {
@@ -332,6 +341,32 @@ public final class MatchSession {
         if (browser != null) {
             addresses.put(browser, address);
         }
+    }
+
+    /** The name each browser hosted or joined this match with (for the admin's connection log). */
+    private final Map<String, String> names = new java.util.LinkedHashMap<String, String>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > MAX_ADDRESSES;
+        }
+    };
+
+    synchronized void rememberName(String browser, String name) {
+        if (browser != null && name != null && !name.isEmpty()) {
+            names.put(browser, name);
+        }
+    }
+
+    /** The name a browser hosted or joined this match with, or null. */
+    synchronized String joinedName(String browser) {
+        return browser == null ? null : names.get(browser);
+    }
+
+    private final java.util.concurrent.atomic.AtomicLong stalls = new java.util.concurrent.atomic.AtomicLong();
+
+    /** Waits over 100 ms between two passes of the server's loop since it was ready (a level change is one). */
+    public long getStalls() {
+        return stalls.get();
     }
 
     void setIdleMs(long ms) {
