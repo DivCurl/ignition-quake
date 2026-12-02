@@ -14,14 +14,18 @@
  	if (cmd_source != src_command)
  		return;
  
-@@ -576,6 +583,13 @@
+@@ -576,6 +583,17 @@
  	int		version;
  	float			spawn_parms[NUM_SPAWN_PARMS];
  
 +	// ignition-quake: in a game on the gateway's server the saves are kept there: send it the
-+	// command (the server takes it only in single player; engine patch 07)
++	// command (the server takes it only in single player; engine patch 07), and tell the page,
++	// which gives no full loadout on the level a save brings back (client/page.c)
 +	if (cmd_source == src_command && !sv.active && cls.state == ca_connected && !cls.demoplayback)
 +	{
++		extern void qk_loading_save (void);
++
++		qk_loading_save ();
 +		Cmd_ForwardToServer ();
 +		return;
 +	}

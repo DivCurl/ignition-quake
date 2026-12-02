@@ -4,7 +4,8 @@
 // The play page: Quake's own client in the browser (Qwasm, GLQuake or the software renderer),
 // playing on its game's server on the gateway. The page (Pages.play) sets window.QUAKE_GAME:
 //   {id, mode: "single"|"deathmatch"|"coop", game: "id1"|"hipnotic"|..., label, address,
-//    music: {"2": "/system/quake/music/id1/track02.ogg", ...}, name: the signed-in player's or null}
+//    music: {"2": "/system/quake/music/id1/track02.ogg", ...}, name: the signed-in player's or null,
+//    loadout: the level a new game started on with the full loadout, or null}
 // This script fetches the paks (cached in IndexedDB), joins the gateway's network (qnet.js), starts
 // the engine, plays its CD music (client/cd_web.c), paces its frames to the display (the Player
 // bar's Frame Rate), and runs the bar: Sound, Fullscreen, Quick Save, End Game, Back, and the
@@ -35,12 +36,25 @@
   const fpsChoice = localStorage.getItem('quake.fps');
   const fpsCap = fpsChoice === 'display' ? 0 : fpsChoice === '60' ? 60 : 120;
 
-  // All weapons, full ammo and body armor, with Quake's give command (single player allows it):
-  // weapons 2 to 8, Scourge of Armagon's proximity gun, laser cannon and Mjolnir too, each kind of
-  // ammo at its most, and red armor at 200 (give a, engine patch 11)
-  const KIT = 'give 2\ngive 3\ngive 4\ngive 5\ngive 6\ngive 7\ngive 8\n'
+  // The full loadout (Single Player's "Start with Full Health, Armor and Weapons"), with Quake's
+  // give command as QuakeSpasm has it (single player allows it): weapons 2 to 8, Scourge of
+  // Armagon's proximity gun, laser cannon and Mjolnir too, each kind of ammo at its most, red armor
+  // at 200 (give a, engine patch 11) and 100 health. Not impulse 9, which hands out the keys too
+  const LOADOUT = 'give 2\ngive 3\ngive 4\ngive 5\ngive 6\ngive 7\ngive 8\n'
     + (G.game === 'hipnotic' ? 'give 6a\ngive 9\ngive 0\n' : '')
-    + 'give s 100\ngive n 200\ngive r 100\ngive c 100\ngive a 200\n';
+    + 'give s 100\ngive n 200\ngive r 100\ngive c 100\ngive a 200\ngive h 100\n';
+  // The loadout's level: given each time it begins (a restart after dying too) but not when a save
+  // brings it back (the save has what the player had); over once the player has moved on from it
+  let loadoutMap = G.loadout ? 'maps/' + G.loadout + '.bsp' : null;
+  let loadoutSeen = false;
+  // A reload of this page rejoins the game where it was, which is no level beginning: the browser
+  // keeps the id of the game whose loadout has been given (quake.loadoutGame)
+  let rejoining = false;
+  try { rejoining = !!loadoutMap && localStorage.getItem('quake.loadoutGame') === G.id; } catch (e) { /* none kept */ }
+  // When the player last asked for a save (client patch 03 calls Module.loadingSave): the level
+  // that begins next is the save's, if it begins within a few seconds (the server may refuse)
+  let loadAsked = 0;
+  const LOAD_WAIT_MS = 15000;
 
   // Modern binds over Quake's defaults (WASD, mouse buttons, wheel), QuakeSpasm-style, for a player
   // with no config of their own yet; from then on their config.cfg (kept in this browser) has them,
@@ -342,17 +356,32 @@
           }
           const map = Module.ccall('qk_map', 'string', [], []);
           if (map && !stats.levelSeconds) stats.levelSeconds = performance.now() / 1000;
-          // A later level started from the start page with the kit (G.kit, its map): given each
-          // time that level begins, a restart after dying too (past it, the game carries them on)
-          if (G.kit && map !== stats.map && map === 'maps/' + G.kit + '.bsp') {
-            cmd(KIT);
-            // The shotgun again, once the server has given them: the game updates the ammo it
-            // shows for the weapon in hand only as a weapon is chosen
-            setTimeout(() => cmd('impulse 2\n'), 500);
+          // The full loadout, as the chosen level begins: each time, a restart after dying too, but
+          // not a save's (past that level, the game carries the inventory on itself)
+          if (loadoutMap && map && map !== stats.map) {
+            const fromSave = loadAsked && performance.now() - loadAsked < LOAD_WAIT_MS;
+            loadAsked = 0;
+            const back = rejoining;
+            rejoining = false;
+            if (map !== loadoutMap) {
+              if (loadoutSeen || back) loadoutMap = null;   // moved on from it
+            } else {
+              loadoutSeen = true;
+              if (!fromSave && !back) {
+                cmd(LOADOUT);
+                try { localStorage.setItem('quake.loadoutGame', G.id); } catch (e) { /* this page only */ }
+                // The shotgun again, once the server has given them: the game updates the ammo it
+                // shows for the weapon in hand only as a weapon is chosen
+                setTimeout(() => cmd('impulse 2\n'), 500);
+              }
+            }
           }
           stats.map = map;
         }, 250);
       },
+      // A load asked of the gateway's server (the Load menu, or typed): the level it brings back
+      // keeps what the save holds (client patch 03)
+      loadingSave: () => { loadAsked = performance.now(); },
       // Quitting from the game ends it (a single-player game on the gateway too, at once) and closes
       // the tab the start page opened; a tab the browser won't close shows why it stopped
       onExit: () => {

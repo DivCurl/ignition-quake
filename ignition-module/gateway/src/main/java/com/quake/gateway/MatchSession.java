@@ -80,10 +80,10 @@ public final class MatchSession {
         /** SINGLE: nobody signed in: the game's folder is its own, deleted when it ends */
         public boolean anonymous;
         /**
-         * SINGLE: a later level started with all weapons, full ammo and body armor, not the shotgun alone (the
-         * play page gives them, with Quake's give command, each time this level begins)
+         * SINGLE: a new game with the full loadout: every weapon, full ammo, red armor and health (the play page
+         * gives it, with Quake's give command, each time this level begins, but not from a save)
          */
-        public boolean kit;
+        public boolean loadout;
 
         String modeLabel() {
             return mode == Mode.COOP ? "Co-op" : mode == Mode.SINGLE ? "Single Player" : "Deathmatch";

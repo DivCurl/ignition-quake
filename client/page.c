@@ -114,6 +114,13 @@ EMSCRIPTEN_KEEPALIVE void qk_new_game (void)
 	EM_ASM(if (Module.newGame) Module.newGame(););
 }
 
+// A load sent to the gateway's server (client patch 03): the page gives no full loadout on the
+// level it brings back, as the save has what the player had (Module.loadingSave in client/web/play.js)
+void qk_loading_save (void)
+{
+	EM_ASM(if (Module.loadingSave) Module.loadingSave(););
+}
+
 // Stops the main loop: the game has ended on the page (it shows why), nothing more to draw or hear
 EMSCRIPTEN_KEEPALIVE void qk_stop (void)
 {

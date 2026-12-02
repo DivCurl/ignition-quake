@@ -206,6 +206,7 @@ server-only build without them is on the [roadmap](roadmap.md).
 | `qk_disconnect()` | Quake's own disconnect at once, for a page that is closing |
 | `qk_stop()` | Stops the main loop when the page shows the game has ended |
 | `qk_new_game()` | Quake's New Game in the menu (client patch 06): the page asks, then goes to the start page |
+| `qk_loading_save()` | A load sent to the gateway (client patch 03): the page gives no full loadout on the level it brings back |
 
 ---
 

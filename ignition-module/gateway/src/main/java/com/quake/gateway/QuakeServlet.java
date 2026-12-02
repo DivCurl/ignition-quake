@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  * GET  /system/quake/join?match=ID    a match link: asks for a name (none when signed in), then joins
  * GET  /system/quake?match=ID         start page with that match picked, to join with other settings
  * POST /system/quake/start            form fields game, name (nobody signed in), skill, and mode: single
- *                                     (map, kit=1: a later level with all weapons and armor; or load=SLOT: one
+ *                                     (map, loadout=1: the full loadout; or load=SLOT: one
  *                                     of the signed-in player's saves of that game) -> {"game":ID}, in
  *                                     the signed-in player's folder or a folder of the game's own;
  *                                     deathmatch or coop, with map, maxPlayers, fragLimit, timeLimit,
@@ -280,7 +280,8 @@ public class QuakeServlet extends HttpServlet {
                     ms.timeLimit = 0;
                     ms.map = param(req, "map", "start").trim().toLowerCase(Locale.ROOT);
                     ms.owner = browser;
-                    ms.kit = "1".equals(req.getParameter("kit"));
+                    // The full loadout (kit=1 from a start page cached before it was renamed)
+                    ms.loadout = "1".equals(req.getParameter("loadout")) || "1".equals(req.getParameter("kit"));
                     String load = req.getParameter("load");
                     if (load != null) {   // one of the signed-in player's saves
                         java.nio.file.Path sav = me == null ? null : Players.saveFile(me.dir, g.dir, load);
@@ -291,7 +292,7 @@ public class QuakeServlet extends HttpServlet {
                         }
                         ms.load = load;
                         ms.map = map;
-                        ms.kit = false;   // the save has what the player had
+                        ms.loadout = false;   // the save has what the player had
                     }
                     try {
                         MatchSession m = sm.startSingle(ms, me);

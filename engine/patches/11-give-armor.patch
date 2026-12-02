@@ -5,7 +5,7 @@
  		}
          break;		
 +	// ignition-quake: armor, as QuakeSpasm's "give a": over 150 is red armor, over 100 yellow,
-+	// else green (the start page's kit for a later level gives red, 200). Rogue keeps the armor's
++	// else green (the start page's full loadout gives red, 200). Rogue keeps the armor's
 +	// kind in items2 (1, 2, 4), the others in items
 +	case 'a':
 +		{

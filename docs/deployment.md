@@ -70,11 +70,11 @@ round trip to the gateway.
 
 Pick the **Game** (the mission packs, and mods, show up when their data is there), the **Skill**
 and the **Level**, then **Start Game**. The Level list has the game's levels in the order they're
-played, each with its name ("e1m2 (Castle of the Damned)"), and starts on the start map. A later
-level starts, as in Quake, with the shotgun alone; **Start a later level with all weapons, full
-ammo and body armor** (on unless you turn it off) gives every weapon, full ammo and red armor
-instead, each time that level begins, with Quake's `give` command. It's offered for any level but
-the first in the list.
+played, each with its name ("e1m2 (Castle of the Damned)"), and starts on the start map. A level
+starts, as in Quake, with the shotgun alone. **Start with Full Health, Armor and Weapons** (off
+unless you turn it on; the browser remembers it) gives every weapon, full ammo, red armor at 200 and
+100 health as the chosen level begins, and again if you die there, with Quake's `give` command.
+No keys, runes or powerups, and nothing when a save is loaded: the save has what you had.
 
 **Continue My Game** goes back to the game this browser has running; with none, it loads a
 signed-in player's newest save. Only the browser that started a game, or the admin, can open it or

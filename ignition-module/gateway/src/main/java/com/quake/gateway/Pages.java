@@ -295,9 +295,10 @@ final class Pages {
           .append(select("spSkill", "Skill", SKILL_OPTIONS, "1"))
           .append(select("spMap", "Level", new String[][] {{"start", "start"}}, "start"))
           .append("</div>")
-          .append("<label class=\"check\" id=\"kitRow\" style=\"margin:12px 0 0 0;visibility:hidden\" ")
-          .append("title=\"A level started on its own begins with the shotgun only: the game doesn't know what you'd have collected by then\">")
-          .append("<input type=\"checkbox\" id=\"kit\" checked> Start a later level with all weapons, full ammo and body armor</label>")
+          .append("<label class=\"check\" style=\"margin:12px 0 0 0\" ")
+          .append("title=\"Every weapon with full ammo, 200 red armor and 100 health as the level begins, and again if you die there. ")
+          .append("No keys, runes or powerups. Not when loading a save. Off: the shotgun alone, as Quake itself starts a level.\">")
+          .append("<input type=\"checkbox\" id=\"loadout\"> Start with Full Health, Armor and Weapons</label>")
           .append("<div class=\"btn-row\"><button class=\"btn\" id=\"spStart\"").append(disabled).append(">Start Game</button>")
           .append("<button class=\"btn btn-alt\" id=\"spContinue\"")
           .append(mine != null ? " data-game=\"" + mine.getId() + "\" title=\"Back to your running game\""
@@ -505,9 +506,9 @@ final class Pages {
      * The play page: Quake's own client in the browser (client/web/play.js), playing on its game's
      * server on the gateway. One bar over the game, an overlay when it ends. music is the game's CD
      * tracks (MusicFiles.tracksJson); paks the paks it loads (SessionManager.paksJson); name the
-     * signed-in player's, or null (the page's own, from the start page). kit: the level a game
-     * started with all weapons, ammo and armor on (the page gives them each time that level
-     * begins), or null.
+     * signed-in player's, or null (the page's own, from the start page). loadout: the level a new
+     * game started on with the full loadout (the page gives it each time that level begins), or
+     * null.
      */
     static String play(MatchSession m, String music, String paks, String name) {
         MatchSession.Settings ms = m.getSettings();
@@ -521,7 +522,7 @@ final class Pages {
                 + "," + jsonString("address") + ":" + jsonString(m.getAddress())
                 + "," + jsonString("music") + ":" + music
                 + "," + jsonString("paks") + ":" + paks
-                + "," + jsonString("kit") + ":" + jsonString(single && ms.kit ? ms.map : null)
+                + "," + jsonString("loadout") + ":" + jsonString(single && ms.loadout ? ms.map : null)
                 + "," + jsonString("name") + ":" + jsonString(name) + "}";
         return "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"

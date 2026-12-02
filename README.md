@@ -46,6 +46,8 @@ Provided as-is. Please read the [Disclaimer](#disclaimer) before installing.
   them in the browser; on a LAN you're in the level in a couple of seconds.
 - **Pick up where you left off.** A reload drops you back in, with your weapons and keys. A
   single-player game pauses while its tab is hidden.
+- **Any level, fully armed if you like.** Start on any level, and tick Start with Full Health,
+  Armor and Weapons for every weapon, full ammo and red armor as it begins.
 - **Keyboard and mouse.** Quake's controls with WASD and mouse look. Fullscreen keeps Esc in the
   game (Chrome and Edge). There's a Controls Help page for the rest.
 - **Sound and music.** Quake's own mixer in the browser, and the CD soundtrack from your copy.

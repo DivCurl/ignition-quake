@@ -1,0 +1,389 @@
+--- a/vid_sdl.c
++++ b/vid_sdl.c
+@@ -67,7 +67,7 @@
+ 
+ #ifdef GLQUAKE
+ viddef_t vid;  // Global video state
+-static float vid_gamma = 0.6;
++static float vid_gamma = 1;
+ unsigned char d_15to8table[65536];
+ unsigned d_8to24table[256];
+ int texture_extension_number = 1;
+@@ -243,14 +243,13 @@
+     unsigned char palette[768];
+     int i;
+ 
+-    if ((i = COM_CheckParm("-gamma")) == 0) {
+-        if ((gl_renderer && strstr(gl_renderer, "Voodoo")) ||
+-            (gl_vendor && strstr(gl_vendor, "3Dfx")))
+-            vid_gamma = 1;
+-        else
+-            vid_gamma = 0.6; // default to 0.6 on non-3dfx hardware
+-    } else
+-        vid_gamma = Q_atof(com_argv[i+1]);
++    // ignition-quake: the palette as it is unless -gamma asks otherwise, as QuakeSpasm (its gamma
++    // defaults to 1). id's GLQuake brightened every texture on cards other than 3dfx's (Qwasm by
++    // 0.6), lifting the shadows and washing the colors out; the 2x lightmaps (gl_overbright,
++    // gl_rsurf.c) light a level as brightly as WinQuake instead.
++    if ((i = COM_CheckParm("-gamma")) == 0)
++        return;
++    vid_gamma = Q_atof(com_argv[i+1]);
+ 
+     for (i=0 ; i<768 ; i++)
+     {
+--- a/gl_draw.c
++++ b/gl_draw.c
+@@ -51,7 +51,9 @@
+ int		gl_solid_format = 3;
+ int		gl_alpha_format = 4;
+ 
+-int		gl_filter_min = GL_LINEAR_MIPMAP_NEAREST;
++// ignition-quake: trilinear, as QuakeSpasm's gl_texturemode default; id's GL_LINEAR_MIPMAP_NEAREST
++// shows where one mip level gives way to the next as a band across floors and walls
++int		gl_filter_min = GL_LINEAR_MIPMAP_LINEAR;
+ int		gl_filter_max = GL_LINEAR;
+ 
+ 
+--- a/gl_model.h
++++ b/gl_model.h
+@@ -84,6 +84,7 @@
+ 	struct texture_s *anim_next;		// in the animation sequence
+ 	struct texture_s *alternate_anims;	// bmodels in frmae 1 use these
+ 	unsigned	offsets[MIPLEVELS];		// four mip maps stored
++	int			fullbright_texturenum;	// ignition-quake: its fullbright pixels alone (0: none)
+ } texture_t;
+ 
+ 
+--- a/gl_model.c
++++ b/gl_model.c
+@@ -333,6 +333,44 @@
+ 
+ /*
+ =================
++Mod_LoadFullbrights
++
++ignition-quake: a lit texture's fullbright pixels (palette 224-255: lamps, runes, screens) glow
++whatever the light, as in WinQuake and QuakeSpasm (gl_fullbrights 1, its default); id's GLQuake
++darkened them with the rest. As QuakeSpasm: the texture without them (black there), lit as usual,
++and a second texture of them alone added over it (R_DrawFullbrights in gl_rsurf.c). Returns false
++for a texture without any (or with gl_fullbrights 0 as the map loads), which loads as id's.
++=================
++*/
++static qboolean Mod_LoadFullbrights (texture_t *tx)
++{
++	extern cvar_t	gl_fullbrights;
++	byte	*data = (byte *)(tx+1), *nobright, *glow;
++	int		i, size = tx->width * tx->height, found = 0;
++
++	if (!gl_fullbrights.value || tx->name[0] == '*')	// liquids are drawn unlit anyway
++		return false;
++	for (i=0 ; i<size && !found ; i++)
++		found = data[i] >= 224;
++	if (!found)
++		return false;
++	nobright = malloc (size * 2);
++	if (!nobright)
++		return false;
++	glow = nobright + size;
++	for (i=0 ; i<size ; i++)
++	{
++		nobright[i] = data[i] >= 224 ? 0 : data[i];
++		glow[i] = data[i] >= 224 ? data[i] : 0;
++	}
++	tx->gl_texturenum = GL_LoadTexture (va("%s:nobright", tx->name), tx->width, tx->height, nobright, true, false);
++	tx->fullbright_texturenum = GL_LoadTexture (va("%s:glow", tx->name), tx->width, tx->height, glow, true, false);
++	free (nobright);
++	return true;
++}
++
++/*
++=================
+ Mod_LoadTextures
+ =================
+ */
+@@ -388,7 +426,8 @@
+ 		else
+ 		{
+ 			texture_mode = GL_LINEAR_MIPMAP_NEAREST; //_LINEAR;
+-			tx->gl_texturenum = GL_LoadTexture (mt->name, tx->width, tx->height, (byte *)(tx+1), true, false);
++			if (!Mod_LoadFullbrights (tx))	// ignition-quake
++				tx->gl_texturenum = GL_LoadTexture (mt->name, tx->width, tx->height, (byte *)(tx+1), true, false);
+ 			texture_mode = GL_LINEAR;
+ 		}
+ 	}
+--- a/gl_rmain.c
++++ b/gl_rmain.c
+@@ -92,7 +92,9 @@
+ cvar_t	gl_smoothmodels = {"gl_smoothmodels","1"};
+ cvar_t	gl_affinemodels = {"gl_affinemodels","0"};
+ cvar_t	gl_polyblend = {"gl_polyblend","1"};
+-cvar_t	gl_flashblend = {"gl_flashblend","1"};
++// ignition-quake: dynamic lights light the walls, as QuakeSpasm (gl_flashblend 0), rather than
++// id's glowing spheres
++cvar_t	gl_flashblend = {"gl_flashblend","0"};
+ cvar_t	gl_playermip = {"gl_playermip","0"};
+ cvar_t	gl_nocolors = {"gl_nocolors","0"};
+ cvar_t	gl_keeptjunctions = {"gl_keeptjunctions","0"};
+--- a/gl_rmisc.c
++++ b/gl_rmisc.c
+@@ -208,6 +208,12 @@
+ 
+ 	Cvar_RegisterVariable (&gl_doubleeyes);
+ 
++	{
++		extern cvar_t gl_overbright, gl_fullbrights;	// ignition-quake: gl_rsurf.c
++		Cvar_RegisterVariable (&gl_overbright);
++		Cvar_RegisterVariable (&gl_fullbrights);
++	}
++
+ 	R_InitParticles ();
+ 	R_InitParticleTexture ();
+ 
+--- a/gl_rsurf.c
++++ b/gl_rsurf.c
+@@ -60,6 +60,101 @@
+ 
+ void R_RenderDynamicLightmaps (msurface_t *fa);
+ 
++// ignition-quake: lightmaps up to twice as bright as a surface's texture, as WinQuake's lighting
++// and QuakeSpasm's gl_overbright (on by default): stored at half their light and blended
++// texture * lightmap * 2. id's GLQuake capped them at the texture's own brightness. Toggling it
++// rebuilds the lightmaps (R_CheckOverbright). Only for the default lightmap format (GL_LUMINANCE;
++// the -lm_ formats draw as id's). Not archived: config.cfg is shared with the software renderer,
++// which doesn't know it.
++cvar_t		gl_overbright = {"gl_overbright", "1"};
++static int	lightmap_overbright = -1;	// what the lightmaps were built with
++
++static qboolean R_Overbright (void)
++{
++	return lightmap_overbright > 0;
++}
++
++void R_BuildLightMap (msurface_t *surf, byte *dest, int stride);
++
++// ignition-quake: fullbright pixels (Mod_LoadFullbrights in gl_model.c), added over the lit
++// surfaces after each lightmap pass. gl_fullbrights is read as a map loads.
++cvar_t		gl_fullbrights = {"gl_fullbrights", "1"};
++
++#define	MAX_FULLBRIGHT_POLYS	4096
++static glpoly_t	*fullbright_polys[MAX_FULLBRIGHT_POLYS];
++static int		fullbright_textures[MAX_FULLBRIGHT_POLYS];
++static int		num_fullbright_polys;
++
++void DrawGLPoly (glpoly_t *p);
++void DrawGLWaterPoly (glpoly_t *p);
++
++static void R_DrawFullbrights (void)
++{
++	int		i;
++
++	if (!num_fullbright_polys)
++		return;
++	glDepthMask (0);
++	glEnable (GL_BLEND);
++	glBlendFunc (GL_ONE, GL_ONE);
++	for (i=0 ; i<num_fullbright_polys ; i++)
++	{
++		GL_Bind (fullbright_textures[i]);
++		if (fullbright_polys[i]->flags & SURF_UNDERWATER)
++			DrawGLWaterPoly (fullbright_polys[i]);
++		else
++			DrawGLPoly (fullbright_polys[i]);
++	}
++	glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
++	glDisable (GL_BLEND);
++	glDepthMask (1);
++	num_fullbright_polys = 0;
++}
++
++// A changed gl_overbright: every lightmap is built again in place (the blocks GL_BuildLightmaps
++// allocated stay) and uploaded with the next lightmap pass
++static void R_CheckOverbright (void)
++{
++	int			i, j;
++	model_t		*m;
++	msurface_t	*surf;
++	byte		*base;
++
++	if (lightmap_overbright < 0 || lightmap_overbright == (gl_overbright.value != 0))
++		return;
++	lightmap_overbright = gl_overbright.value != 0;
++	for (j=1 ; j<MAX_MODELS && (m = cl.model_precache[j]) ; j++)
++	{
++		if (m->name[0] == '*' || m->type != mod_brush)
++			continue;
++		for (i=0, surf=m->surfaces ; i<m->numsurfaces ; i++, surf++)
++		{
++			if (surf->flags & (SURF_DRAWSKY|SURF_DRAWTURB))
++				continue;
++			base = lightmaps + surf->lightmaptexturenum*lightmap_bytes*BLOCK_WIDTH*BLOCK_HEIGHT;
++			base += (surf->light_t * BLOCK_WIDTH + surf->light_s) * lightmap_bytes;
++			R_BuildLightMap (surf, base, BLOCK_WIDTH*lightmap_bytes);
++		}
++	}
++	for (i=0 ; i<MAX_LIGHTMAPS && allocated[i][0] ; i++)
++	{
++		lightmap_modified[i] = true;
++		lightmap_rectchange[i].l = 0;
++		lightmap_rectchange[i].t = 0;
++		lightmap_rectchange[i].w = BLOCK_WIDTH;
++		lightmap_rectchange[i].h = BLOCK_HEIGHT;
++	}
++}
++
++// The blend that lays a GL_LUMINANCE lightmap pass over the textures already drawn
++static void R_LightmapBlend (void)
++{
++	if (R_Overbright ())
++		glBlendFunc (GL_DST_COLOR, GL_SRC_COLOR);	// 2x modulate
++	else
++		glBlendFunc (GL_ZERO, GL_SRC_COLOR);		// modulate
++}
++
+ /*
+ ===============
+ R_AddDynamicLights
+@@ -155,8 +250,8 @@
+ // set to full bright if no light data
+ 	if (r_fullbright.value || !cl.worldmodel->lightdata)
+ 	{
+-		for (i=0 ; i<size ; i++)
+-			blocklights[i] = 255*256;
++		for (i=0 ; i<size ; i++)	// ignition-quake: the texture's own brightness either way
++			blocklights[i] = (gl_lightmap_format == GL_LUMINANCE && R_Overbright ()) ? 128*256 : 255*256;
+ 		goto store;
+ 	}
+ 
+@@ -200,8 +295,22 @@
+ 			}
+ 		}
+ 		break;
+-	case GL_ALPHA:
+ 	case GL_LUMINANCE:
++		// ignition-quake: the light itself, not inverted (R_LightmapBlend), and halved for 2x
++		bl = blocklights;
++		for (i=0 ; i<tmax ; i++, dest += stride)
++		{
++			for (j=0 ; j<smax ; j++)
++			{
++				t = *bl++;
++				t >>= R_Overbright () ? 8 : 7;
++				if (t > 255)
++					t = 255;
++				dest[j] = t;
++			}
++		}
++		break;
++	case GL_ALPHA:
+ 	case GL_INTENSITY:
+ 		bl = blocklights;
+ 		for (i=0 ; i<tmax ; i++, dest += stride)
+@@ -446,7 +555,7 @@
+ 				theRect->h = 0;
+ 				theRect->w = 0;
+ 			}
+-			glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
++			glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);	// ignition-quake: lightmaps no longer inverted
+ 			glBegin(GL_POLYGON);
+ 			v = p->verts[0];
+ 			for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
+@@ -472,6 +581,8 @@
+ 			glEnd ();
+ 
+ 			GL_Bind (lightmap_textures + s->lightmaptexturenum);
++			if (gl_lightmap_format == GL_LUMINANCE)	// ignition-quake
++				R_LightmapBlend ();
+ 			glEnable (GL_BLEND);
+ 			glBegin (GL_POLYGON);
+ 			v = p->verts[0];
+@@ -483,6 +594,7 @@
+ 			glEnd ();
+ 
+ 			glDisable (GL_BLEND);
++			glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+ 		}
+ 
+ 		return;
+@@ -548,7 +660,7 @@
+ 			theRect->h = 0;
+ 			theRect->w = 0;
+ 		}
+-		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_BLEND);
++		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);	// ignition-quake: lightmaps no longer inverted
+ 		glBegin (GL_TRIANGLE_FAN);
+ 		v = p->verts[0];
+ 		for (i=0 ; i<p->numverts ; i++, v+= VERTEXSIZE)
+@@ -572,9 +684,12 @@
+ 		DrawGLWaterPoly (p);
+ 
+ 		GL_Bind (lightmap_textures + s->lightmaptexturenum);
++		if (gl_lightmap_format == GL_LUMINANCE)	// ignition-quake
++			R_LightmapBlend ();
+ 		glEnable (GL_BLEND);
+ 		DrawGLWaterPolyLightmap (p);
+ 		glDisable (GL_BLEND);
++		glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+ 	}
+ }
+ #endif
+@@ -666,15 +781,16 @@
+ 	float		*v;
+ 	glRect_t	*theRect;
+ 
+-	if (r_fullbright.value)
+-		return;
+-	if (!gl_texsort.value)
++	if (r_fullbright.value || !gl_texsort.value)
++	{
++		R_DrawFullbrights ();	// ignition-quake
+ 		return;
++	}
+ 
+ 	glDepthMask (0);		// don't bother writing Z
+ 
+ 	if (gl_lightmap_format == GL_LUMINANCE)
+-		glBlendFunc (GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
++		R_LightmapBlend ();		// ignition-quake
+ 	else if (gl_lightmap_format == GL_INTENSITY)
+ 	{
+ 		glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+@@ -739,6 +855,8 @@
+ 	}
+ 
+ 	glDepthMask (1);		// back to normal Z buffering
++
++	R_DrawFullbrights ();	// ignition-quake
+ }
+ 
+ /*
+@@ -781,6 +899,13 @@
+ 	fa->polys->chain = lightmap_polys[fa->lightmaptexturenum];
+ 	lightmap_polys[fa->lightmaptexturenum] = fa->polys;
+ 
++	// ignition-quake: and to the fullbright pass, when its texture has fullbright pixels
++	if (t->fullbright_texturenum && num_fullbright_polys < MAX_FULLBRIGHT_POLYS)
++	{
++		fullbright_polys[num_fullbright_polys] = fa->polys;
++		fullbright_textures[num_fullbright_polys++] = t->fullbright_texturenum;
++	}
++
+ 	// check for lightmap modification
+ 	for (maps = 0 ; maps < MAXLIGHTMAPS && fa->styles[maps] != 255 ;
+ 		 maps++)
+@@ -1316,6 +1441,7 @@
+ 
+ 	glColor3f (1,1,1);
+ 	memset (lightmap_polys, 0, sizeof(lightmap_polys));
++	R_CheckOverbright ();	// ignition-quake
+ #ifdef QUAKE2
+ 	R_ClearSkyBox ();
+ #endif
+@@ -1611,6 +1737,8 @@
+ 	if (COM_CheckParm ("-lm_4"))
+ 		gl_lightmap_format = GL_RGBA;
+ 
++	lightmap_overbright = gl_overbright.value != 0;	// ignition-quake
++
+ 	switch (gl_lightmap_format)
+ 	{
+ 	case GL_RGBA:
