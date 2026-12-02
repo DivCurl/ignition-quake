@@ -262,13 +262,45 @@ started it (by its `quake_player` cookie) or for the admin.
 
 ## Reverse proxies
 
-Untested behind a proxy. What the module expects of one:
+What the module expects of a proxy:
 
 | The proxy should | Why |
 |---|---|
 | Pass the WebSocket (`/system/quake-net`) with its `Upgrade` and `Connection` headers | Each play page holds one. The gateway closes a socket idle for 2 minutes; a game in play sends many packets a second, a hidden tab about one |
-| Keep the browser's `Host` header | The module refuses POSTs whose `Origin` doesn't match the `Host` |
+| Pass the host and port the browser asked for | The pages' POSTs (starting and ending games, sign-in, settings) and the WebSocket must come from the gateway's own pages: their `Origin` has to match, or they're refused (403) |
 | Pass cookies on `/system` | The browser id, sign-in, play pass and admin login cookies cover `/system`, so they reach the WebSocket too |
+
+This nginx setup works, with the proxy listed under Trusted Proxies or not (tested with nginx 1.27
+in front of a gateway, a game played through it in Chrome):
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+server {
+    listen 80;
+    location / {
+        proxy_pass http://gateway-host:8088;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 300s;
+    }
+}
+```
+
+| nginx's Host | Same-origin POSTs and the WebSocket |
+|---|---|
+| `$http_host` (above) | Work, listed or not |
+| `$host` | `$host` drops the port: works when the browser uses the default port (tested on 80), otherwise only with the proxy listed |
+| Left alone (nginx rewrites it to the gateway's address) | 403, unless the proxy is listed and sends `X-Forwarded-Host` |
+
+`X-Forwarded-Host` is believed only from a listed proxy. Have the proxy set it itself, as above,
+rather than pass on one a client sent.
 
 The lockouts go by address, and behind a proxy everyone has the proxy's address. So one person
 guessing locks everyone out for 5 minutes. List the proxy under **Trusted Proxies** (Admin
@@ -312,7 +344,7 @@ days at first), and [Download CSV] with the same filters.
 |---|---|---|
 | Keep Connections | 30 days | 7, 30, 90 or 365 days: older days are deleted (checked every 15 seconds). **Off** records nothing new and keeps what's there; the start page's notice goes away |
 | [Delete All Now] | | Deletes every recorded connection at once (a second click within 4 seconds confirms) |
-| Trusted Proxies | None | Reverse proxies in front of the gateway, by address or range (`10.20.0.5, 10.30.0.0/16`). Only from these is `X-Forwarded-For` believed (every line of it, read from the right past any other trusted proxy); the row then says "via proxy", and the password lockouts count by the forwarded address. Anyone else's header is ignored, since anyone can send one. Addresses only, never names |
+| Trusted Proxies | None | Reverse proxies in front of the gateway, by address or range (`10.20.0.5, 10.30.0.0/16`). Only from these is `X-Forwarded-For` believed (every line of it, read from the right past any other trusted proxy); the row then says "via proxy", and the password lockouts count by the forwarded address. Their `X-Forwarded-Host`, or a `Host` without its port, also counts for the same-origin check (see [Reverse proxies](#reverse-proxies)). Anyone else's headers are ignored, since anyone can send them. Addresses only, never names |
 
 The files are JSON lines, one a day, in `user-lib/quake/connections/` (`2026-12-02.jsonl`, the
 gateway's days), a line when a connection opens and another when it ends. A start page visit counts

@@ -573,7 +573,11 @@ public class QuakeServlet extends HttpServlet {
                 + "; HttpOnly; SameSite=" + sameSite + (req.isSecure() ? "; Secure" : ""));
     }
 
-    /** POSTs, and the network's WebSocket, must come from a page this gateway served. */
+    /**
+     * POSTs, and the network's WebSocket, must come from a page this gateway served: the Origin
+     * is the host the browser asked for (the Host header, or what a trusted proxy says it was:
+     * ConnectionLog.sameHost).
+     */
     static boolean isSameOrigin(HttpServletRequest req) {
         String origin = req.getHeader("Origin");
         if (origin == null) {
@@ -581,6 +585,10 @@ public class QuakeServlet extends HttpServlet {
         }
         try {
             String authority = java.net.URI.create(origin).getRawAuthority();
+            SessionManager sm = GatewayHook.getSessionManager();
+            if (sm != null) {
+                return sm.getConnections().sameHost(req, authority);
+            }
             return authority != null && authority.equalsIgnoreCase(req.getHeader("Host"));
         } catch (IllegalArgumentException e) {
             return false;
