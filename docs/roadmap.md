@@ -30,7 +30,7 @@ Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold*
 | [M3 — Games on the gateway](#m3--games-on-the-gateway) | Single-player servers, matches, saves and reconnects | Done (2026-11-30) |
 | [M4 — Players and saves](#m4--players-and-saves) | Anonymous or signed-in players, the Saves card, the family's pages | Done (2026-11-30) |
 | [M5 — Release 1.0.0](#m5--release-100) | Version-tested, latency-checked, documented, packaged | Done (2026-12-01) |
-| [M6 — Release 1.1.0](#m6--release-110) | Usage numbers and a connection log for the admin, and a full loadout for single player | In progress: the owner's play test |
+| [M6 — Release 1.1.0](#m6--release-110) | Usage numbers and a connection log for the admin, and a full loadout for single player | Done (2026-12-02) |
 
 ---
 
@@ -121,7 +121,7 @@ full loadout for single player, for those who do.
 | GLQuake's colors as QuakeSpasm's | Done | id's GLQuake brightened every texture and capped the lighting, so the picture came out washed out. Now it's as dark and as bright as the software renderer, with QuakeSpasm's defaults ([Client patches](building.md#client-patches)) |
 | Full loadout option | Done | "Start with Full Health, Armor and Weapons" on the Single Player card, off by default, for any level: every weapon, full ammo, red armor and 100 health as the chosen level begins, and again after dying there. Replaces the later-level kit that was on by default |
 | Version tests | Done | The unsigned 1.1.0 build passes the smoke test on all five Ignition versions, 8.3.0 to 2027.2.0-beta2 |
-| Signed modules and the release | In progress | Unsigned 1.1.0 builds made; the owner's play test, signing and release remain |
+| Signed modules and the release | Done | Played through, signed and out as `v1.1.0` |
 
 ---
 
