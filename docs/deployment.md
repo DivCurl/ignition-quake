@@ -430,12 +430,12 @@ modules aren't published.
 `quake-perspective-v<version>-showcase.modl`, named "Ignition Quake Showcase" with the
 release's module id, so installing one replaces the other ([Building](building.md#the-demo-build)).
 `setup-ignition-container demo-gw --demo` (`-Demo` in PowerShell) makes a Docker gateway with it
-and the demo's Perspective project (`demo/project/GameDemo`), waits for the demo match, and prints
+and the demo's Perspective project (`demo/project/QuakeShowcase`), waits for the demo match, and prints
 the two pages to open side by side, in two windows:
 
 | Window | Page |
 |---|---|
-| Left | `http://<gateway>:8088/data/perspective/client/GameDemo/overview`: the dashboard (a wide layout from 1200 px, a compact one for half a 1920x1080 screen). No login needed |
+| Left | `http://<gateway>:8088/data/perspective/client/QuakeShowcase/overview`: the dashboard (a wide layout from 1200 px, a compact one for half a 1920x1080 screen). No login needed |
 | Right | `http://<gateway>:8088/system/quake`: the start page. The demo match, co-op on E1M1 ("by Demo"), is already running. Join it |
 
 Co-op, not deathmatch: Quake has no bots, so a lone presenter in a deathmatch has nothing to shoot
@@ -499,7 +499,7 @@ above 76.0), Man Down (Medium, manual), Blood Bank Low
 notification pipelines.
 
 **Demo mode and its guard.** The demo module turns demo mode on only on a gateway that looks like a
-demo gateway: no project but `GameDemo` and no tag provider but `default`, `System` and
+demo gateway: no project but `QuakeShowcase` and no tag provider but `default`, `System` and
 `[GameQuake]`. Anywhere else it stays off (no plant, no demo match, every command refused) and
 Admin Settings > Demo Mode says why; the admin can set it On, Off or Auto there.
 

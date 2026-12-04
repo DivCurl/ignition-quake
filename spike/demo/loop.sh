@@ -33,7 +33,7 @@ print(m.group(1) if m else '')")
 [ -n "$ID" ] || { echo "no demo match on $BASE" >&2; exit 1; }
 echo "demo match $ID"
 
-PAGE="$BASE/data/perspective/client/GameDemo/overview"
+PAGE="$BASE/data/perspective/client/QuakeShowcase/overview"
 JS="$(tr '\n' ' ' < loop-walk.js)"
 # Waits (in the page, up to 5 minutes) until the demo's state meets a condition (m the mirror, a the alarms)
 waitfor() { echo "js new Promise(r=>{const t0=Date.now();const f=()=>fetch('/system/quake/demo/state',{cache:'no-store'}).then(x=>x.json()).then(d=>{const m=d.mirror,a=(d.alarm&&d.alarm.alarms)||[];const has=p=>a.some(x=>x.path===p);if($1)r('after '+(Date.now()-t0)+' ms: PV '+m.pv+' SP '+m.sp+' OUT '+m.out+' PID '+m.pid+' windup '+m.windup+' IAE '+m.iae+'/'+m.iaePid+' tol '+m.inTol+'/'+m.inTolPid+' alarms '+a.map(x=>x.path).join(','));else if(Date.now()-t0>300000)r('timed out');else setTimeout(f,200)}).catch(()=>setTimeout(f,200));f()})"; }

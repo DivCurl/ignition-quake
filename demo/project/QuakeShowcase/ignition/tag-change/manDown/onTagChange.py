@@ -6,7 +6,7 @@ def onTagChange(initialChange, newValue, previousValue, event, executionCount):
 		return
 	why = system.tag.readBlocking(["[GameQuake]DemoPlant/Line/DownDetail"])[0].value or ""
 	payload = {"title": "MAN DOWN", "text": u"Player 1 is down%s. Line tripped." % ((u": " + why.lower()) if why else u"")}
-	for s in system.perspective.getSessionInfo(projectFilter="GameDemo"):
+	for s in system.perspective.getSessionInfo(projectFilter="QuakeShowcase"):
 		try:
 			system.perspective.sendMessage("gameToast", payload, scope="session", sessionId=s.id)
 		except:

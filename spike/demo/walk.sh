@@ -3,7 +3,7 @@
 # GNU General Public License v3 or later; see LICENSE.
 #
 # The demo's walk-through, headless: three Chromes at once (Walk.java, on the GPU). The left one is
-# the presenter's Perspective window (GameDemo/overview at half the screen, its compact layout), the
+# the presenter's Perspective window (QuakeShowcase/overview at half the screen, its compact layout), the
 # right one the game: the start page, then the demo match (co-op on e1m1), played. A third takes
 # the dashboard at 1920x1080. They keep in step through the demo's own state (demo/state: the
 # line's state, the plant's alarms), so each waits for what the step shows: walk, a chat line from
@@ -54,7 +54,7 @@ REPORT="js fetch('/system/quake/demo/report').then(r=>r.text()).then(t=>t.split(
 
 cat > "$RUN/left.txt" <<EOF
 size 960 1080
-page $BASE/data/perspective/client/GameDemo/overview
+page $BASE/data/perspective/client/QuakeShowcase/overview
 sleep 9000
 shot s01.png view
 $FOLLOWING
@@ -175,7 +175,7 @@ EOF
 
 cat > "$RUN/wide.txt" <<EOF
 size 1920 1080
-page $BASE/data/perspective/client/GameDemo/overview
+page $BASE/data/perspective/client/QuakeShowcase/overview
 sleep 6000
 $FOLLOWING
 $RUNNING
