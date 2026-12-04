@@ -564,6 +564,7 @@ final class Pages {
                 + "<script>window.QUAKE_GAME = " + game + "; window.Module = window.Module || {};</script>"
                 + "<script src=\"/system/quake/client/qnet.js\"></script>"
                 + "<script src=\"/system/quake/client/play.js\"></script>"
+                + (GatewayHook.extension() != null ? GatewayHook.extension().playPageExtra() : "")   // the demo build's script
                 + "</body></html>";
     }
 

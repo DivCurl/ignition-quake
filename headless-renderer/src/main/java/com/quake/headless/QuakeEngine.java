@@ -132,7 +132,7 @@ public final class QuakeEngine implements AutoCloseable {
     private final ExportFunction fnFrame, fnTimedemo, fnKey, fnMouse, fnCmd, fnAlloc, fnFree;
     private final int width, height, rowBytes, framebufferPtr, palettePtr;
     private final ExportFunction fnAudioPlayed, fnCdSerial, fnCdState, fnCdVolume, fnLoading;
-    private final ExportFunction fnSvMap, fnSvMaxPlayers, fnSvPlayerName, fnSvPlayerFrags, fnClConnected;
+    private final ExportFunction fnSvMap, fnSvMaxPlayers, fnSvPlayerName, fnSvPlayerFrags, fnSvReport, fnClConnected;
     private final int audioRate, audioRingPtr, audioRingFrames;
     private int audioRead = -1;
 
@@ -193,6 +193,7 @@ public final class QuakeEngine implements AutoCloseable {
         fnSvMaxPlayers = instance.export("qk_sv_maxplayers");
         fnSvPlayerName = instance.export("qk_sv_player_name");
         fnSvPlayerFrags = instance.export("qk_sv_player_frags");
+        fnSvReport = instance.export("qk_sv_report");
         fnClConnected = instance.export("qk_cl_connected");
         fnCdState = instance.export("qk_cd_state");
         fnCdVolume = instance.export("qk_cd_volume");
@@ -239,6 +240,15 @@ public final class QuakeEngine implements AutoCloseable {
             }
         }
         return players;
+    }
+
+    /**
+     * The server's game as text, for the gateway (engine/sv_report.c has the format): the level, the
+     * players, monsters near them, and the deaths since the last call, which this takes. "" while no
+     * level runs.
+     */
+    public String serverReport() {
+        return memory.readCString((int) fnSvReport.apply()[0]);
     }
 
     /** A client: true while connected to a server, false when disconnected or playing a demo. */

@@ -172,6 +172,10 @@ real median. `ConnectionLog` writes a line when a page's WebSocket opens and ano
 per address. It shares nothing with the history. The pages draw their charts as plain SVG, no
 library.
 
+**Game events and the demo.** A game's report is read on its server's thread and only queued there:
+the `[GameQuake]` tags (matches' events, off by default) are written from a timer of their own, and
+the demo build's plant from another. Details in [Building](building.md#the-demo-build).
+
 **Host interface.** The Java side (`QuakeEngine`) drives the server engine through exports from
 `engine/`. The ones a server uses:
 
@@ -181,6 +185,7 @@ library.
 | `qk_frame()` | One `Host_Frame` with real elapsed time |
 | `qk_cmd(text)` | Console text (`Cbuf_AddText`); the server's `quit` when the game ends |
 | `qk_sv_map()`, `qk_sv_maxplayers()`, `qk_sv_player_name(i)`, `qk_sv_player_frags(i)` | The server's map and players, for the start page and health |
+| `qk_sv_report()` | The game as text (`engine/sv_report.c`): the level, each player's state, monsters near them, the deaths since the last call. Taken 5 times a second only while the game event tags or the demo build need it |
 | `qk_alloc(size)`, `qk_free(ptr)` | Memory for strings passed in |
 
 The engine imports its network from the host (`quake_net`: `myaddr`, `open`, `close`, `port`,

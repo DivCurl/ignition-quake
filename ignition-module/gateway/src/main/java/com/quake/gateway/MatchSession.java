@@ -61,6 +61,24 @@ public final class MatchSession {
     /** SINGLE: one player under the game's single-player rules (a browser client's own game). */
     public enum Mode { DEATHMATCH, COOP, SINGLE }
 
+    /**
+     * Takes the games' reports (engine/sv_report.c: the level, the players, the deaths since the
+     * last), each game's a few times a second on its own thread while a level runs. Must not wait.
+     */
+    interface Reports {
+        void report(MatchSession game, String text);
+    }
+
+    /** Who takes the reports; null (the default): none are made */
+    private static volatile Reports reports;
+    /** A game's report this often */
+    private static final long REPORT_NANOS = 200_000_000L;
+
+    /** Sets who takes the games' reports (null: none are made). */
+    static void reports(Reports r) {
+        reports = r;
+    }
+
     public static final class Settings {
         public Mode mode = Mode.DEATHMATCH;
         public String game = "id1";
@@ -198,6 +216,7 @@ public final class MatchSession {
             long next = System.nanoTime();
             long nextPoll = 0;
             long lastPass = 0;
+            long nextReport = next;
             while (running) {
                 // A stall: over 100 ms between two passes, once the game is ready (its first map's load isn't one)
                 long pass = System.nanoTime();
@@ -205,7 +224,15 @@ public final class MatchSession {
                     stalls.incrementAndGet();
                 }
                 lastPass = pass;
+                for (String c; (c = commands.poll()) != null; ) {
+                    engine.command(c);   // run by the frame below
+                }
                 engine.frame();
+                Reports r = reports;
+                if (r != null && !map.isEmpty() && pass - nextReport >= 0) {
+                    nextReport = pass + REPORT_NANOS;
+                    r.report(this, engine.serverReport());
+                }
                 long now = System.currentTimeMillis();
                 if (now >= nextPoll) {
                     nextPoll = now + 500;
@@ -290,6 +317,16 @@ public final class MatchSession {
     private static void addCommand(QuakeEngine.Config cfg, String name, String value) {
         cfg.args.add("+" + name);
         cfg.args.add(value);
+    }
+
+    /** Console text for the server, run on its next frame (a line ends with a newline: one is added). */
+    private final java.util.concurrent.ConcurrentLinkedQueue<String> commands = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
+    /** A console command for the game's server (any thread), run on its next frame. */
+    void command(String text) {
+        if (running && commands.size() < 32) {
+            commands.add(text.endsWith("\n") ? text : text + "\n");
+        }
     }
 
     /** Ends the match; every player in it is disconnected. */

@@ -39,6 +39,7 @@ ignition-module/build/
 
 # Maven build artifacts
 **/target/
+**/target-demo/
 **/*.modl
 pom.xml.tag
 pom.xml.releaseBackup
@@ -77,5 +78,6 @@ Thumbs.db
 # Page mockups (local only)
 media/mockups/
 
-# Spike and check output (spike/metrics/build/)
+# Spike and check output (spike/metrics/build/, the demo walk's runs)
 spike/*/build/
+spike/demo/runs/

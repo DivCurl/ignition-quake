@@ -14,6 +14,7 @@ Ignition module, package and sign it, make a release, and test and benchmark it.
 - [Game data](#game-data)
 - [Build and package the module](#build-and-package-the-module)
 - [Releases](#releases)
+- [The demo build](#the-demo-build)
 - [Games on the gateway](#games-on-the-gateway)
 - [Browser tests](#browser-tests)
 - [Network latency](#network-latency)
@@ -326,15 +327,17 @@ its own package: `-Target 2027` / `--target 2027` writes `quake-perspective-vX.Y
 differs. It's compiled against the 8.3 SDK.
 
 **Both at once.** `-Target all` / `--target all` writes both packages in one run and asks for the
-signing password just once. `-All` / `--all` builds everything the port makes, which for now is
-those same two. `-Demo` / `--demo` is there for a demo build, but this port has none yet, so it
-says so and stops. Each run ends with a short list of the files it wrote.
+signing password just once. `-Demo` / `--demo` packages the demo build instead
+([The demo build](#the-demo-build)), and `-All` / `--all` everything: both targets, release and
+demo. Each jar is checked first (`scripts/lib/check-jar-demo.py`): a release jar with any of the
+demo's code fails, as does a demo jar without it. Each run ends with a short list of the files it
+wrote.
 
 **In the gateway** (`ignition-module/gateway/`):
 
 | Class | What it does |
 |---|---|
-| `GatewayHook` | Creates the `SessionManager` for `user-lib/quake/`; registers `/system/quake` (`QuakeServlet`) and the WebSocket `/system/quake-net` (`QuakeNetServlet`) |
+| `GatewayHook` | Creates the `SessionManager` for `user-lib/quake/`, the games' reports and their tags (`GameReports`, `GameTags`: [The demo build](#the-demo-build)) and a demo build's extension; registers `/system/quake` (`QuakeServlet`) and the WebSocket `/system/quake-net` (`QuakeNetServlet`) |
 | `SessionManager` | Compiles the engine to JVM bytecode once, in the background; starts single-player games (`startSingle`) and matches (`createMatch`) under their caps; lists the games on the gateway (Quake, the mission packs when their `pak0.pak` is there, and any other folder with paks or a `progs.dat` as a mod) and each game's maps (`PakIndex` reads the paks' directories, and each level's name from its worldspawn `message`); owns the `NetHub`, `AccessControl` and `Players`; sweeps old saves hourly; clears anonymous games' folders left from before a restart |
 | `MatchSession` | One game's dedicated server on its own thread at 72 frames a second: its command line, its folder, its pages and their addresses, its CPU, memory and traffic, and when it ends ([Games on the gateway](#games-on-the-gateway)) |
 | `QuakeServlet` | The pages; `start`, `join` and `end`; `player/signin`, `signout` and `deletesave`; `auth` (the play password) and `admin/*` (setup, login, logout, password, settings, generate, end); `saves.json`; the browser client (`client/`), the paks (`data/`), the music (`music/`, via `MusicFiles`, with HTTP range requests), the licenses and the branding logos; `health`. POSTs must come from the gateway's own pages (the `Origin` must match the `Host`) |
@@ -393,6 +396,46 @@ The script refuses to publish with uncommitted changes, without the tag at HEAD,
 modules. Without `-Publish` those are only warnings and unsigned modules stand in, so the files can
 be tried at any time. `-Repo OWNER/NAME` names the repository when there's no `origin` remote.
 There's no CI: the build needs the signing key and a few gigabytes of toolchains.
+
+---
+
+## The demo build
+
+The live-data demo ([Deployment](deployment.md#the-demo)) is a separate build, kept out of the
+release jar entirely:
+
+```bash
+cd ignition-module
+mvn clean package          # the release: gateway/target/gateway.jar
+mvn -Pdemo clean package   # the demo: gateway/target-demo/gateway.jar, with src/demo/ on top
+powershell -ExecutionPolicy Bypass -File package-quake-modl.ps1 -Demo   # ...-showcase.modl
+python demo/make-project.py   # (from the repository root) the Perspective project, demo/project/GameDemo
+```
+
+The Maven profile `demo` adds `gateway/src/demo/java` and `src/demo/resources` and builds into
+`target-demo/`, so the two jars never mix. The release looks for the demo by class name at start
+(`Extension`, `com.quake.gateway.DemoExtension`) and finds none.
+
+| Class | What it does |
+|---|---|
+| `GameReports` (release) | Takes each game's report 5 times a second while anyone needs it (the game event tags, or the demo): `qk_sv_report` from `engine/sv_report.c` (the level, each player's state, the monsters near them, the deaths since the last one). Matches' events go to `GameTags` |
+| `GameTags` (release) | The `[GameQuake]` provider: a bounded queue, a flush once a second, the tags only it writes |
+| `DemoExtension` | Demo mode and its guard, the co-op demo match, the alarms saved on the plant's tags, the routes under `/system/quake/demo/` (`play.js`, `state`, `report`, `featured`, `mode`) |
+| `DemoFeatured` | `Featured/` from the presenter's game, 5 times a second (compass and radar) and once a second (the rest) |
+| `DemoDrive` | Every binding from the game to the plant, and the tooltips' words (`DemoPlant/Drivers/`). Change a mapping here and nowhere else |
+| `DemoPlant` | The plant's physics: values easing toward what they're told, the Windup Furnace's heat and cooling, the fans' spin-down, the manual trip, the line's log |
+| `DemoLoop` | TIC-101, with the player as the final control element. The process: each shot's heat (20 %·s for 16 damage, so 100 % OUT is 80 damage a second, 200 shotgun blasts a minute) arrives 0.5 s late at a heater (a first-order lag of 2 s) feeding the zone (8 s), and PV is 60 + 0.6 × the zone's heat in %. The PI is SIMC on the half rule's fit (K 0.6 °C/%, τ 9 s, θ 1.6 s with the plant's tick): Kc 4.6 %/°C, Ti 9 s. It runs on a twin of the furnace that can fire only while the player can, its integral held meanwhile, and gives the PID's suggestion on the player's error. IAE and time in tolerance over a rolling 2 minutes, an automatic SP step every 45 s after 2 minutes without a write, and AUTO (the twin is the loop) with nobody playing. `spike/demo/loop-tune.py` sized it |
+| `DemoLink` | `DemoLink/`'s write handlers: the demo-mode check, one command per 2 s, the chat filter, TIC-101's setpoint (64 to 74 °C) |
+
+The engine side is in the release too. The game's rules are id's QuakeC, not ours to change, so
+`engine/sv_report.c` reads the players straight from their entities, and sees a death where the
+engine enters QuakeC's `Killed` or `ClientKill` (patch 12). Its `ign_say` puts a line in every
+player's chat area.
+
+`demo/make-project.py` writes the project as Ignition 8.3 file resources: stock Perspective views,
+the Man Down toast's gateway tag change script, and a project stylesheet for the fans' rotors.
+`spike/demo/walk.sh` runs the demo's script in three headless Chromes and puts each step's two
+windows side by side.
 
 ---
 
@@ -595,6 +638,7 @@ the build, and `vendor/` stays unmodified.
 | `09-dedicated-save-title.patch` | A dedicated server has no client state, so a save's title (the level's name and kills of total) comes from the server's own |
 | `10-gateway-server-rules.patch` | `kick` and `ban` aren't taken from players' clients (id's let any co-op player kick and ban the others). Once a single player has spawned in a loaded game, the server leaves its load state, so a reload brings them back as a player (patch 08), not into their body's state after the disconnect |
 | `11-give-armor.patch` | `give a N` gives armor, as QuakeSpasm's does: over 150 red, over 100 yellow, else green (in Rogue's `items2`, where its status bar looks). The start page's full loadout gives red armor at 200 |
+| `12-report-hooks.patch` | `PR_EnterFunction` tells `engine/sv_report.c` which QuakeC function starts (a death is `Killed` or `ClientKill`), and `Host_Init` registers its console command (`ign_say`) before the hunk's mark every map goes back to |
 
 The engine is also linked with `--wrap=fopen` (see [Platform layer](#platform-layer)).
 
@@ -613,6 +657,7 @@ engine:
 | `snd_headless.c`, `cd_headless.c` | `snd_null.c`, `cd_null.c` | id's mixer into a buffer the host can read; the CD track's state. A server plays neither |
 | `draw_scaled.c` | | The status bar, console and menus scaled to the screen (patch 03) |
 | `net_headless.c` | `net_bsd.c`, `net_udp.c` | Loopback, and Quake's Datagram driver over a LAN driver that hands packets to the host: `NetHub` on the gateway (`quake_net` imports), `client/web/qnet.js` in the browser |
+| `sv_report.c` | | The server's game as text for the gateway (`qk_sv_report`): the level, the players, monsters near them, deaths since the last report (patch 12); `ign_say` ([The demo build](#the-demo-build)) |
 
 **Files on Windows hosts** — Chicory's WASI `stat` reads Unix file attributes, which Windows doesn't
 have, and fails. `Sys_FileTime` falls back to opening the file, as id's `sys_null.c` does. Linux

@@ -23,10 +23,15 @@
 #         Output: quake-perspective-vX.Y.Z.BUILD-ign2027.modl (and -ign2027-signed.modl)
 #   all   both of the above
 #
-# --demo: the demo modules instead, for the chosen target(s). This port has no demo build yet, so
-#         it stops with a message.
-# --all:  everything this port makes: both targets, release, and demo once there is one (for now,
-#         the same as --target all).
+# --demo: the showcase modules instead, for the chosen target(s):
+#         quake-perspective-vX.Y.Z.BUILD-showcase.modl (-ign2027-showcase.modl for 2027), from
+#         gateway/target-demo/gateway.jar (mvn -Pdemo clean package). Named "Ignition Quake
+#         Showcase", the same module id as the release (installing one replaces the other).
+#         Showcase modules are kept locally; they are not released.
+# --all:  everything this port makes: both targets, release and demo.
+#
+# Each jar is checked first (scripts/lib/check-jar-demo.py): a release jar must hold none of the
+# demo's code, a demo jar all of it.
 #
 # Usage: bash ignition-module/package-quake-modl.sh [--target 8.3|2027|all] [--demo] [--all] [--no-sign]
 
@@ -35,9 +40,8 @@ set -e
 # Declared minimum Ignition version for the 2027.x build.
 IGN2027_MIN_VERSION="2027.2.0"
 
-# This port has no demo build yet. One that comes sets this to 1 and makes its module in
-# build_module (the --demo branch there).
-HAS_DEMO=0
+# This port has a demo build (docs/building.md, "The demo build")
+HAS_DEMO=1
 
 NO_SIGN=0
 TARGET="8.3"
@@ -75,7 +79,6 @@ for T in $TARGETS; do
         BUILDS+=("$T release")
     fi
 done
-[ $ALL -eq 0 ] || [ $HAS_DEMO -eq 1 ] || echo "--all: no demo build in this port yet, so the release modules for both targets."
 
 command -v zip >/dev/null || { echo "ERROR: 'zip' not found - install it (e.g. apt install zip)." >&2; exit 1; }
 
@@ -95,17 +98,29 @@ fi
 # gateway.jar plus its runtime jars (headless-renderer, Chicory, ASM), which the gateway build
 # copies to gateway/target/lib/ as <groupId>.<artifactId>.jar. Every jar module.xml lists must exist.
 JARS=$(sed -n 's:.*<jar scope="[A-Z]*">\(.*\)</jar>.*:\1:p' "$SCRIPT_DIR/module.xml")
-jar_path() { if [ "$1" = "gateway.jar" ]; then echo "$SCRIPT_DIR/gateway/target/gateway.jar"; else echo "$SCRIPT_DIR/gateway/target/lib/$1"; fi; }
-for JAR in $JARS; do
-    FROM="$(jar_path "$JAR")"
-    [ -f "$FROM" ] || { echo "ERROR: missing $FROM - build the module first (scripts/build-engine.sh, then mvn package in ignition-module/)" >&2; exit 1; }
-done
+# jar_path JAR FLAVOR: a release's jars are in gateway/target/, a demo's in gateway/target-demo/
+jar_path() {
+    local dir="$SCRIPT_DIR/gateway/target"
+    [ "${2:-release}" = "demo" ] && dir="$SCRIPT_DIR/gateway/target-demo"
+    if [ "$1" = "gateway.jar" ]; then echo "$dir/gateway.jar"; else echo "$dir/lib/$1"; fi
+}
+FLAVORS=$(for B in "${BUILDS[@]}"; do echo "${B#* }"; done | sort -u)
+for FLAVOR in $FLAVORS; do
+    if [ "$FLAVOR" = "demo" ]; then CMD="mvn -Pdemo clean package"; else CMD="mvn clean package"; fi
+    for JAR in $JARS; do
+        FROM="$(jar_path "$JAR" "$FLAVOR")"
+        [ -f "$FROM" ] || { echo "ERROR: missing $FROM - build the module first (scripts/build-engine.sh, then $CMD in ignition-module/)" >&2; exit 1; }
+    done
 
-# gateway.jar must carry the engine and the browser client: Maven leaves out a client that wasn't
-# built (scripts/build-client.sh) without a word, and the module would have no game to play
-GATEWAY_FILES=$(cd "$SCRIPT_DIR/gateway/target" && jar tf gateway.jar 2>/dev/null || unzip -Z1 gateway.jar)
-for F in quake.wasm client/quake-gl.wasm client/quake-soft.wasm client/play.js client/qnet.js; do
-    echo "$GATEWAY_FILES" | grep -qx "$F" || { echo "ERROR: gateway.jar has no $F - run scripts/build-engine.sh and scripts/build-client.sh, then mvn clean package" >&2; exit 1; }
+    # gateway.jar must carry the engine and the browser client: Maven leaves out a client that wasn't
+    # built (scripts/build-client.sh) without a word, and the module would have no game to play
+    GW="$(jar_path gateway.jar "$FLAVOR")"
+    GATEWAY_FILES=$(cd "$(dirname "$GW")" && jar tf gateway.jar 2>/dev/null || unzip -Z1 gateway.jar)
+    for F in quake.wasm client/quake-gl.wasm client/quake-soft.wasm client/play.js client/qnet.js; do
+        echo "$GATEWAY_FILES" | grep -qx "$F" || { echo "ERROR: gateway.jar has no $F - run scripts/build-engine.sh and scripts/build-client.sh, then $CMD" >&2; exit 1; }
+    done
+    # A release jar must hold none of the demo's code, a demo jar all of it
+    python -I "$SRC/scripts/lib/check-jar-demo.py" "$GW" "$FLAVOR" || exit 1
 done
 
 # Signing: decided once for the whole run
@@ -124,16 +139,13 @@ build_module() {
         MIN_IGN=$(sed -n 's:.*<requiredIgnitionVersion>\(.*\)</requiredIgnitionVersion>.*:\1:p' "$SCRIPT_DIR/module.xml" | head -1)
         SUFFIX=""
     fi
-    if [ "$FLAVOR" = "demo" ]; then
-        # A demo build goes here: its own inputs and a "-demo" in the file name.
-        echo "ERROR: no demo build in this port yet." >&2; exit 1
-    fi
+    [ "$FLAVOR" = "demo" ] && SUFFIX="$SUFFIX-showcase"
 
     echo ""
     echo "============================================================"
     echo "  Quake Perspective Module Packager  v$VER"
     echo "============================================================"
-    echo "  Target:  Ignition $TARGET (requires $MIN_IGN+)"
+    echo "  Target:  Ignition $TARGET (requires $MIN_IGN+), $FLAVOR"
     echo "  Source:  $SRC"
     echo "  Stage:   $STAGE"
     echo "  Output:  $OUT"
@@ -153,10 +165,14 @@ build_module() {
 
     # Copy module files into staging dir
     cp "$SCRIPT_DIR/module.xml" "$STAGE/module.xml"
-    for JAR in $JARS; do cp "$(jar_path "$JAR")" "$STAGE/$JAR"; done
+    for JAR in $JARS; do cp "$(jar_path "$JAR" "$FLAVOR")" "$STAGE/$JAR"; done
 
     # Target line: set the declared minimum Ignition version in the STAGED module.xml only
     sed -i.bak "s:<requiredIgnitionVersion>[^<]*</requiredIgnitionVersion>:<requiredIgnitionVersion>$MIN_IGN</requiredIgnitionVersion>:" "$STAGE/module.xml"
+    # and the demo's name
+    if [ "$FLAVOR" = "demo" ]; then
+        sed -i.bak "s:<name>[^<]*</name>:<name>Ignition Quake Showcase</name>:" "$STAGE/module.xml"
+    fi
     rm -f "$STAGE/module.xml.bak"
 
     echo "Staged files:"

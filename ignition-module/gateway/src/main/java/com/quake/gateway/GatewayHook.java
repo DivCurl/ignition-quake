@@ -43,6 +43,10 @@ public class GatewayHook extends AbstractGatewayModuleHook {
     private static volatile GatewayContext staticContext;
     private static volatile SessionManager sessionManager;  // static for servlet access
     private static volatile String ignitionVersion, moduleVersion;
+    /** The games' reports and the matches' event tags (null if they couldn't start) */
+    private static volatile GameReports gameReports;
+    /** The build's extension (the demo build's), or null: a release build has none */
+    private static volatile Extension extension;
 
     @Override
     public void setup(GatewayContext context) {
@@ -109,6 +113,33 @@ public class GatewayHook extends AbstractGatewayModuleHook {
             logger.error("Quake: SessionManager init failed, games unavailable: {}", e.getMessage(), e);
         }
 
+        // The games' reports, and the matches' events as tags in [GameQuake]: off until the admin
+        // turns them on (Admin Settings)
+        SessionManager sm = sessionManager;
+        if (sm != null) {
+            GameReports reports = new GameReports(sm);
+            try {
+                GameTags tags = new GameTags(gatewayContext, new File(sm.getQuakeDir(), "game-tags.properties"));
+                tags.start();
+                reports.tags(tags);
+            } catch (Exception | LinkageError e) {
+                logger.error("Quake: game event tags unavailable: {}", e.toString(), e);
+            }
+            gameReports = reports;
+
+            // An extension only some builds carry (the demo build's); a release build has none
+            Extension x = Extension.load();
+            if (x != null) {
+                try {
+                    x.start(gatewayContext, sm, reports, reports.tags());
+                    extension = x;
+                } catch (Exception | LinkageError e) {
+                    logger.error("Quake: extension {} failed to start: {}", x.getClass().getSimpleName(), e.toString(), e);
+                }
+            }
+            reports.start();
+        }
+
         try {
             gatewayContext.getWebResourceManager().addServlet("quake", QuakeServlet.class);
             logger.info("Quake: servlet registered at /system/quake");
@@ -129,6 +160,23 @@ public class GatewayHook extends AbstractGatewayModuleHook {
     @Override
     public void shutdown() {
         logger.info("Quake module shutdown BEGIN");
+        Extension x = extension;
+        extension = null;
+        if (x != null) {
+            try {
+                x.stop();
+            } catch (Exception e) {
+                logger.warn("Quake: error stopping the extension", e);
+            }
+        }
+        GameReports r = gameReports;
+        gameReports = null;
+        if (r != null) {
+            r.stop();
+            if (r.tags() != null) {
+                r.tags().close();   // the provider stays, with what projects put on its tags
+            }
+        }
         SessionManager sm = sessionManager;
         sessionManager = null;
         if (sm != null) {
@@ -151,6 +199,16 @@ public class GatewayHook extends AbstractGatewayModuleHook {
     @Override
     public boolean isFreeModule() {
         return true;
+    }
+
+    /** The games' reports and the matches' event tags, or null (startup failed, or the module isn't running). */
+    static GameReports gameReports() {
+        return gameReports;
+    }
+
+    /** The build's extension, or null (always, in a release build). */
+    static Extension extension() {
+        return extension;
     }
 
     /** The SessionManager, or null if startup failed or the module isn't running. */

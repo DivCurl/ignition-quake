@@ -254,6 +254,14 @@ public class QuakeNetServlet extends JettyWebSocketServlet {
             game.pageOpened();
             session.sendText("addr:" + h.address(), Callback.NOOP);
             logger.debug("Quake: browser client joined the network at {}", h.addressString());
+            GameReports reports = GatewayHook.gameReports();
+            if (reports != null) {   // whose name the game event tags may give this address (null: anonymous)
+                reports.linked(game.getId(), h.addressString(), signedName);
+            }
+            Extension x = GatewayHook.extension();
+            if (x != null && browser != null) {   // a build with an extension (the demo build's featured player)
+                x.linked(game.getId(), browser, h.addressString());
+            }
             record(sm);
         }
 

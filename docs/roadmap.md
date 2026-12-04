@@ -15,6 +15,7 @@ Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold*
 - [M4 — Players and saves](#m4--players-and-saves)
 - [M5 — Release 1.0.0](#m5--release-100)
 - [M6 — Release 1.1.0](#m6--release-110)
+- [M7 — Game events and the demo](#m7--game-events-and-the-demo)
 - [Later](#later)
 - [Decisions](#decisions)
 
@@ -31,6 +32,7 @@ Statuses: **Done**, **In progress**, **Next**, **Planned**, **Idea**, **On hold*
 | [M4 — Players and saves](#m4--players-and-saves) | Anonymous or signed-in players, the Saves card, the family's pages | Done (2026-11-30) |
 | [M5 — Release 1.0.0](#m5--release-100) | Version-tested, latency-checked, documented, packaged | Done (2026-12-01) |
 | [M6 — Release 1.1.0](#m6--release-110) | Usage numbers and a connection log for the admin, and a full loadout for single player | Done (2026-12-02) |
+| [M7 — Game events and the demo](#m7--game-events-and-the-demo) | Ignition and the game, both ways | In progress: the owner's play test |
 
 ---
 
@@ -123,6 +125,16 @@ full loadout for single player, for those who do.
 | Version tests | Done | The unsigned 1.1.0 build passes the smoke test on all five Ignition versions, 8.3.0 to 2027.2.0-beta2 |
 | Signed modules and the release | Done | Played through, signed and out as `v1.1.0` |
 
+## M7 — Game events and the demo
+
+Ignition and the game, both ways. Not released yet.
+
+| Deliverable | Status | Notes |
+|---|---|---|
+| Game events as tags | Done | Matches' kills, deaths, levels and frag limits in `[GameQuake]`, off by default, for a project's own alarms and scripts ([Deployment](deployment.md#game-events-as-tags)) |
+| The demo build | Done | A separate module with a plant the game runs (walk and the Stride Pump runs, hold down the thunderbolt and the Lead Smelter overheats, die and it's Man Down), a Perspective dashboard, and buttons that reach back into the game ([Deployment](deployment.md#the-demo)). Kept local |
+| A loop the player closes | Done | TIC-101: your shotgun holds the Lead Smelter in a band around a setpoint the audience can move, and a PID on a copy of the furnace keeps score. Quake has no reload, so running out of shells is the windup. Plenty of shells is the cure, as always |
+
 ---
 
 ## Later
@@ -158,4 +170,6 @@ The calls that shaped the project, newest last.
 | 2026-11-30 | Players anonymous by default, or signed in with a name and password, as in Quake II |
 | 2026-11-30 | The release is 1.0.0, on a fresh public history |
 | 2026-12-02 | A Metrics page and a connection log for the admin only, as Quake II's: counts only in a private store with fixed retention; the log on by default with a notice, kept 30 days or Off, with trusted proxies for `X-Forwarded-For`, which the lockouts use too. The play page sends its frame rate over the game's WebSocket, and each game server counts its stalls |
+| 2026-12-02 | Game events as tags: matches only, off by default, no names unless the admin says so, in a provider of the module's own. Deaths seen where the engine enters QuakeC, since the game's rules aren't ours to patch |
+| 2026-12-02 | A demo build, separate from the release, on its own branch: a plant run by the game, real alarms, a Perspective dashboard, no disclaimers on its screens. Its match is co-op on E1M1, as Quake has no bots to fight in a deathmatch |
 | 2026-12-02 | A full loadout option for single player in 1.1.0, off by default on every level, given again after dying on that level, never on a loaded save |

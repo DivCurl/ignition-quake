@@ -124,6 +124,10 @@ public class QuakeServlet extends HttpServlet {
             MetricsRoutes.get(sm, path, req, resp);
             return;
         }
+        if (path.startsWith("demo/") && GatewayHook.extension() != null) {   // the demo build's routes
+            GatewayHook.extension().handle(path.substring(5), false, browserId(req), sm != null && isAdmin(sm, req), req, resp);
+            return;
+        }
         switch (path) {
             case "": {
                 String viewer = playerId(req, resp);   // give a new browser its id
@@ -196,6 +200,10 @@ public class QuakeServlet extends HttpServlet {
         }
         if (!isSameOrigin(req)) {
             error(resp, 403, "Requests must come from this gateway's own pages.");
+            return;
+        }
+        if (path.startsWith("demo/") && GatewayHook.extension() != null) {   // the demo build's routes
+            GatewayHook.extension().handle(path.substring(5), true, browserId(req), isAdmin(sm, req), req, resp);
             return;
         }
         sm.getConnections().seen(browserId(req));   // the start page's actions: its visit goes on
@@ -644,6 +652,15 @@ public class QuakeServlet extends HttpServlet {
              .append(",\"maxGames\":").append(st.maxGames)
              .append(",\"idleMinutes\":").append(st.idleMinutes)
              .append(",\"savesKeptDays\":").append(st.savesKeptDays);
+            // Game events as tags (GameTags): saved with the other settings
+            GameReports reports = GatewayHook.gameReports();
+            GameTags t = reports == null ? null : reports.tags();
+            j.append(",\"tags\":{\"available\":").append(t != null).append(",\"provider\":").append(Pages.jsonString(GameTags.PROVIDER))
+             .append(",\"enabled\":").append(t != null && t.enabled()).append(",\"names\":").append(t != null && t.names())
+             .append(",\"exists\":").append(t != null && t.providerExists()).append('}');
+            if (GatewayHook.extension() != null) {   // a demo build: its demo mode in Admin Settings
+                j.append(",\"demo\":true");
+            }
         }
         json(resp, 200, j.append('}').toString());
     }
@@ -790,7 +807,14 @@ public class QuakeServlet extends HttpServlet {
                 }
                 accessLog.info("Quake: admin settings saved (max games {}, idle timeout {} min, saves kept {} days, play password {})",
                         st.maxGames, st.idleMinutes, st.savesKeptDays, ac.isPlayRequired() ? "on" : "off");
-                ok(resp, err != null ? err : perr);
+                // Game events as tags: when the page sends them (and the gateway has them)
+                GameReports reports = GatewayHook.gameReports();
+                GameTags tags = reports == null ? null : reports.tags();
+                String terr = null;
+                if (tags != null && req.getParameter("tagsEnabled") != null) {
+                    terr = tags.update("true".equals(req.getParameter("tagsEnabled")), "true".equals(req.getParameter("tagNames")));
+                }
+                ok(resp, err != null ? err : perr != null ? perr : terr);
                 return;
             }
             case "generate":

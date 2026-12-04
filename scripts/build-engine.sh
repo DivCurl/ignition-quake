@@ -63,7 +63,7 @@ for f in $FILES; do
   "$CC" $CFLAGS -c "$SRC/$f.c" -o "$OBJ/$f.o"
   objs+=("$OBJ/$f.o")
 done
-for f in sys_headless vid_headless in_headless draw_scaled snd_headless cd_headless net_headless; do
+for f in sys_headless vid_headless in_headless draw_scaled snd_headless cd_headless net_headless sv_report; do
   "$CC" $CFLAGS -c "$ENGINE_DIR/$f.c" -o "$OBJ/$f.o"
   objs+=("$OBJ/$f.o")
 done

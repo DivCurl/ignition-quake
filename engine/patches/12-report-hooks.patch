@@ -1,0 +1,37 @@
+--- WinQuake/pr_exec.c
++++ WinQuake/pr_exec.c
+@@ -291,10 +291,14 @@
+ Returns the new program statement counter
+ ====================
+ */
++void SVR_Enter (dfunction_t *f);	// ignition-quake: the gateway's report (engine/sv_report.c)
++
+ int PR_EnterFunction (dfunction_t *f)
+ {
+ 	int		i, j, c, o;
+ 
++	SVR_Enter (f);	// ignition-quake: a player's or a monster's death, for the gateway's report
++
+ 	pr_stack[pr_depth].s = pr_xstatement;
+ 	pr_stack[pr_depth].f = pr_xfunction;	
+ 	pr_depth++;
+--- WinQuake/host.c
++++ WinQuake/host.c
+@@ -856,6 +856,8 @@
+ Host_Init
+ ====================
+ */
++void SVR_Init (void);	// ignition-quake: engine/sv_report.c
++
+ void Host_Init (quakeparms_t *parms)
+ {
+ 
+@@ -936,6 +938,8 @@
+ 
+ 	Cbuf_InsertText ("exec quake.rc\n");
+ 
++	SVR_Init ();	// ignition-quake: the gateway's console commands (engine/sv_report.c)
++
+ 	Hunk_AllocName (0, "-HOST_HUNKLEVEL-");
+ 	host_hunklevel = Hunk_LowMark ();
+ 

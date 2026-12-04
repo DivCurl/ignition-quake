@@ -66,7 +66,8 @@ Provided as-is. Please read the [Disclaimer](#disclaimer) before installing.
 ## Roadmap
 
 The browser client, the games on the gateway and signed-in players are done and came out as
-1.0.0. 1.1.0 adds a Metrics page and a connection log for the admin. What's left is a list of
+1.0.0. 1.1.0 adds a Metrics page and a connection log for the admin. Next up, game events as
+Ignition tags, and a demo build where the game runs a make-believe plant. What's left is a list of
 ideas, and screenshots for this README. Details in [docs/roadmap.md](docs/roadmap.md).
 
 ---
